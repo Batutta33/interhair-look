@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Interhair Look"
+version = "1.0.0"
+id = "artifacts/interhair-look"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 3001
+
+[services.development]
+run = "pnpm --filter @workspace/interhair-look run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/interhair-look", "run", "build" ]
+publicDir = "artifacts/interhair-look/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "3001"
+BASE_PATH = "/"

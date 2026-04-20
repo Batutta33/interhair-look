@@ -114,7 +114,7 @@ if (isProduction) {
   app.use(express.static(publicDir));
 
   // SPA fallback — qualquer rota não reconhecida retorna o index.html
-  app.get("*", (_req, res) => {
+  app.get("/*splat", (_req, res) => {
     res.sendFile(path.join(publicDir, "index.html"));
   });
 

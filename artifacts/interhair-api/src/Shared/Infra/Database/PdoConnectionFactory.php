@@ -28,7 +28,17 @@ final class PdoConnectionFactory
         $user     = $parsed['user'] ?? '';
         $password = $parsed['pass'] ?? '';
 
+        // Parse query string for SSL and other options
+        $query = [];
+        if (!empty($parsed['query'])) {
+            parse_str($parsed['query'], $query);
+        }
+        $sslmode = $query['sslmode'] ?? null;
+
         $pdoDsn = "pgsql:host={$host};port={$port};dbname={$dbname};options='--client_encoding=UTF8'";
+        if ($sslmode) {
+            $pdoDsn .= ";sslmode={$sslmode}";
+        }
 
         try {
             $pdo = new PDO($pdoDsn, $user, $password, [

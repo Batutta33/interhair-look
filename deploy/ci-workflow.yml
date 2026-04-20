@@ -1,0 +1,47 @@
+# Cole este conteúdo em: .github/workflows/ci.yml
+# (Crie o arquivo manualmente no GitHub — github.com/anselmo40/interhair-look)
+
+name: CI — Build & Lint
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  build:
+    name: Build Completo
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Instalar pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Configurar Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "pnpm"
+
+      - name: Instalar dependências
+        run: pnpm install --frozen-lockfile
+
+      - name: Build api-server (Node.js)
+        run: node artifacts/api-server/build.mjs
+
+      - name: Build frontend (React)
+        run: BASE_PATH=/ PORT=3000 pnpm --filter @workspace/interhair-look run build
+
+      - name: Copiar frontend para api-server/public
+        run: node scripts/copy-frontend.mjs
+
+      - name: Verificar artefatos gerados
+        run: |
+          echo "=== api-server/dist ===" && ls artifacts/api-server/dist/
+          echo "=== api-server/public ===" && ls artifacts/api-server/public/

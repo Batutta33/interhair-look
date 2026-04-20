@@ -83,12 +83,6 @@ app.use(express.urlencoded({ extended: true }));
 // Em desenvolvimento, o Vite dev server faz esse proxy automaticamente.
 // Em produção (Hostinger), o api-server faz o proxy diretamente.
 if (isProduction) {
-  const phpProxy = createProxyMiddleware({
-    target: phpApiUrl,
-    changeOrigin: true,
-    logger: console,
-  });
-
   app.use(
     "/api-proxy",
     createProxyMiddleware({

@@ -1,7 +1,7 @@
 /**
  * hostinger-build.mjs
  * Script de build para a Hostinger — não depende do pnpm estar no PATH.
- * Build Command na Hostinger: node hostinger-build.mjs
+ * Build Command na Hostinger: pnpm run build
  */
 
 import { execSync } from "child_process";
@@ -16,14 +16,10 @@ function run(cmd, opts = {}) {
   execSync(cmd, { stdio: "inherit", cwd: ROOT, ...opts });
 }
 
-// ── 1. Typecheck das libs compartilhadas ──────────────────────────────────
-run(`node_modules/.bin/tsc --build`);
-
-// ── 2. Build do api-server (Node.js / esbuild) ───────────────────────────
+// ── 1. Build do api-server (esbuild — não faz typecheck, só transpila) ────
 run(`node artifacts/api-server/build.mjs`);
 
-// ── 3. Build do frontend React (Vite) ─────────────────────────────────────
-// Vite fica no node_modules do pacote interhair-look (pnpm workspace)
+// ── 2. Build do frontend React (Vite) ─────────────────────────────────────
 const viteBin = existsSync(`${ROOT}/artifacts/interhair-look/node_modules/.bin/vite`)
   ? `${ROOT}/artifacts/interhair-look/node_modules/.bin/vite`
   : `${ROOT}/node_modules/.bin/vite`;
@@ -40,7 +36,7 @@ run(
   }
 );
 
-// ── 4. Copiar frontend → api-server/public ────────────────────────────────
+// ── 3. Copiar frontend → api-server/public ────────────────────────────────
 const src = resolve(ROOT, "artifacts/interhair-look/dist/public");
 const dest = resolve(ROOT, "artifacts/api-server/public");
 

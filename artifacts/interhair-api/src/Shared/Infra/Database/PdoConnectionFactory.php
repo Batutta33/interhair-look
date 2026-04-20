@@ -1,0 +1,45 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Interhair\Shared\Infra\Database;
+
+use PDO;
+use PDOException;
+use RuntimeException;
+
+final class PdoConnectionFactory
+{
+    public static function create(string|false|null $dsn): PDO
+    {
+        if (!$dsn) {
+            throw new RuntimeException('DATABASE_URL não configurado.');
+        }
+
+        $parsed = parse_url((string) $dsn);
+
+        if ($parsed === false) {
+            throw new RuntimeException("DATABASE_URL inválido.");
+        }
+
+        $host     = $parsed['host'] ?? 'localhost';
+        $port     = $parsed['port'] ?? 5432;
+        $dbname   = ltrim($parsed['path'] ?? '/interhair', '/');
+        $user     = $parsed['user'] ?? '';
+        $password = $parsed['pass'] ?? '';
+
+        $pdoDsn = "pgsql:host={$host};port={$port};dbname={$dbname};options='--client_encoding=UTF8'";
+
+        try {
+            $pdo = new PDO($pdoDsn, $user, $password, [
+                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                PDO::ATTR_EMULATE_PREPARES   => false,
+            ]);
+
+            return $pdo;
+        } catch (PDOException $e) {
+            throw new RuntimeException("Falha ao conectar ao banco: " . $e->getMessage(), 0, $e);
+        }
+    }
+}

@@ -94,12 +94,20 @@ if (isProduction) {
     createProxyMiddleware({
       target: phpApiUrl,
       changeOrigin: true,
-      pathRewrite: { "^/api-proxy": "/api" },
+      pathRewrite: (path) => `/api${path}`,
       logger: console,
     })
   );
 
-  app.use("/uploads", phpProxy);
+  app.use(
+    "/uploads",
+    createProxyMiddleware({
+      target: phpApiUrl,
+      changeOrigin: true,
+      pathRewrite: (path) => `/uploads${path}`,
+      logger: console,
+    })
+  );
 
   logger.info({ phpApiUrl }, "PHP API proxy configured");
 }

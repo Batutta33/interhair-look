@@ -5,7 +5,6 @@ import session from "express-session";
 import path from "path";
 import { fileURLToPath } from "url";
 import { createProxyMiddleware } from "http-proxy-middleware";
-import router from "./routes";
 import { logger } from "./lib/logger";
 import { WebhookHandlers } from "./webhookHandlers";
 
@@ -63,13 +62,13 @@ app.use(
 // ── Session ───────────────────────────────────────────────────────────────
 app.use(
   session({
-    secret: process.env.SESSION_SECRET ?? "capellahair-secret-2024",
+    secret: process.env.SESSION_SECRET ?? "interhairlook-secret-2024",
     resave: false,
     saveUninitialized: false,
     cookie: {
       httpOnly: true,
       secure: isProduction,
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      maxAge: 7 * 24 * 60 * 60 * 1000,
     },
   })
 );
@@ -79,48 +78,40 @@ app.use(cors({ origin: true, credentials: true }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// ── Proxy para PHP API (/api-proxy → PHP /api, /uploads → PHP /uploads) ──
-// Em desenvolvimento, o Vite dev server faz esse proxy automaticamente.
-// Em produção (Hostinger), o api-server faz o proxy diretamente.
-if (isProduction) {
-  app.use(
-    "/api-proxy",
-    createProxyMiddleware({
-      target: phpApiUrl,
-      changeOrigin: true,
-      pathRewrite: (path) => `/api${path}`,
-      logger: console,
-    })
-  );
+// ── Proxy: /api/* → PHP API ───────────────────────────────────────────────
+// Express strips "/api" prefix before passing to middleware, so we re-add it.
+app.use(
+  "/api",
+  createProxyMiddleware({
+    target: phpApiUrl,
+    changeOrigin: true,
+    pathRewrite: (path) => `/api${path}`,
+    logger: console,
+  })
+);
 
-  app.use(
-    "/uploads",
-    createProxyMiddleware({
-      target: phpApiUrl,
-      changeOrigin: true,
-      pathRewrite: (path) => `/uploads${path}`,
-      logger: console,
-    })
-  );
+// ── Proxy: /uploads/* → PHP API ──────────────────────────────────────────
+app.use(
+  "/uploads",
+  createProxyMiddleware({
+    target: phpApiUrl,
+    changeOrigin: true,
+    pathRewrite: (path) => `/uploads${path}`,
+    logger: console,
+  })
+);
 
-  logger.info({ phpApiUrl }, "PHP API proxy configured");
-}
+logger.info({ phpApiUrl }, "PHP API proxy configured");
 
-// ── Node.js API routes ────────────────────────────────────────────────────
-app.use("/api", router);
+// ── Frontend React (static files) ─────────────────────────────────────────
+const publicDir = path.resolve(__dirname, "..", "public");
+app.use(express.static(publicDir));
 
-// ── Frontend React (apenas em produção) ───────────────────────────────────
-// O build da Hostinger copia os arquivos do React para ./public/
-if (isProduction) {
-  const publicDir = path.resolve(__dirname, "..", "public");
-  app.use(express.static(publicDir));
+// SPA fallback — all unmatched routes return index.html
+app.get("/*splat", (_req, res) => {
+  res.sendFile(path.join(publicDir, "index.html"));
+});
 
-  // SPA fallback — qualquer rota não reconhecida retorna o index.html
-  app.get("/*splat", (_req, res) => {
-    res.sendFile(path.join(publicDir, "index.html"));
-  });
-
-  logger.info({ publicDir }, "Serving React static files");
-}
+logger.info({ publicDir }, "Serving React static files");
 
 export default app;

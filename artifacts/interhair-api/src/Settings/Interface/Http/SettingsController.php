@@ -20,6 +20,11 @@ final class SettingsController
         'smtp.from_name', 'smtp.from_email', 'smtp.encryption',
         'notify.enabled', 'notify.email', 'notify.min_level',
         'site.logo_url', 'site.favicon_url',
+        // Maintenance mode
+        'site.maintenance_mode',
+        'site.maintenance_message',
+        'site.maintenance_end_time',
+        'site.maintenance_bypass_token',
         // Homepage / Hero
         'home.hero_image_url',
         'home.hero_badge',

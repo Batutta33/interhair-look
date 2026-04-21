@@ -87,27 +87,43 @@ export default function MaintenancePage() {
 
       <div className="relative z-10 flex flex-col items-center text-center max-w-xl w-full">
         <div className="mb-8 relative">
-          <div
-            className="w-20 h-20 rounded-2xl flex items-center justify-center text-4xl shadow-2xl mx-auto"
-            style={{
-              background: 'linear-gradient(135deg, #c9a227 0%, #e8c547 100%)',
-              boxShadow: '0 0 40px rgba(201,162,39,0.4), 0 8px 32px rgba(0,0,0,0.4)',
-              animation: 'pulse-glow 2.5s ease-in-out infinite',
-            }}
-          >
-            💎
-          </div>
           <style>{`
             @keyframes pulse-glow {
-              0%, 100% { box-shadow: 0 0 30px rgba(201,162,39,0.3), 0 8px 32px rgba(0,0,0,0.4); }
-              50%       { box-shadow: 0 0 60px rgba(201,162,39,0.6), 0 8px 32px rgba(0,0,0,0.4); }
+              0%, 100% { box-shadow: 0 0 30px rgba(201,162,39,0.25), 0 8px 40px rgba(0,0,0,0.5); }
+              50%       { box-shadow: 0 0 70px rgba(201,162,39,0.55), 0 8px 40px rgba(0,0,0,0.5); }
+            }
+            @keyframes logo-float {
+              0%, 100% { transform: translateY(0px); }
+              50%       { transform: translateY(-6px); }
+            }
+            @keyframes ring-spin {
+              from { transform: rotate(0deg); }
+              to   { transform: rotate(360deg); }
             }
           `}</style>
-        </div>
 
-        <p className="text-sm uppercase tracking-[0.3em] mb-1" style={{ color: 'rgba(201,162,39,0.7)' }}>
-          Interhair Look
-        </p>
+          <div className="relative mx-auto" style={{ width: 160, height: 160 }}>
+            <div
+              className="absolute inset-0 rounded-full"
+              style={{
+                background: 'conic-gradient(from 0deg, transparent 60%, rgba(201,162,39,0.6) 80%, transparent 100%)',
+                animation: 'ring-spin 4s linear infinite',
+              }}
+            />
+            <div
+              className="absolute inset-[3px] rounded-full"
+              style={{ background: 'linear-gradient(135deg, #0b1f14, #1a3a2a)' }}
+            />
+            <img
+              src="/logo-interhair.jpeg"
+              alt="Interhair Look"
+              className="absolute inset-[6px] rounded-full object-cover"
+              style={{
+                animation: 'logo-float 3.5s ease-in-out infinite, pulse-glow 3s ease-in-out infinite',
+              }}
+            />
+          </div>
+        </div>
 
         <div
           className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold uppercase tracking-wider mb-6"

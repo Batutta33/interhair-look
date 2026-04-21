@@ -18,7 +18,7 @@ const phpApiUrl = process.env.PHP_API_URL ?? "http://127.0.0.1:8000";
 
 // ── Stripe webhook BEFORE express.json() ──────────────────────────────────
 app.post(
-  "/api/stripe/webhook",
+  "/api-proxy/stripe/webhook",
   express.raw({ type: "application/json" }),
   async (req, res): Promise<void> => {
     const signature = req.headers["stripe-signature"];
@@ -78,10 +78,12 @@ app.use(cors({ origin: true, credentials: true }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// ── Proxy: /api/* → PHP API ───────────────────────────────────────────────
-// Express strips "/api" prefix before passing to middleware, so we re-add it.
+// ── Proxy: /api-proxy/* → PHP API /api/* ─────────────────────────────────
+// Express strips "/api-proxy" prefix before passing to middleware.
+// pathRewrite re-adds "/api" so PHP receives the correct path.
+// e.g. POST /api-proxy/auth/login → PHP receives POST /api/auth/login
 app.use(
-  "/api",
+  "/api-proxy",
   createProxyMiddleware({
     target: phpApiUrl,
     changeOrigin: true,
@@ -90,7 +92,7 @@ app.use(
   })
 );
 
-// ── Proxy: /uploads/* → PHP API ──────────────────────────────────────────
+// ── Proxy: /uploads/* → PHP server /uploads/* ────────────────────────────
 app.use(
   "/uploads",
   createProxyMiddleware({
@@ -101,7 +103,7 @@ app.use(
   })
 );
 
-logger.info({ phpApiUrl }, "PHP API proxy configured");
+logger.info({ phpApiUrl }, "PHP API proxy configured (api-proxy → PHP /api)");
 
 // ── Frontend React (static files) ─────────────────────────────────────────
 const publicDir = path.resolve(__dirname, "..", "public");

@@ -4,14 +4,14 @@ const API_BASE = `${BASE_URL}/api-proxy`;
 /**
  * Resolve image URLs from the database:
  * - "static:/images/..."  → local static file served by Vite (uses BASE_URL)
- * - "/uploads/..."        → file uploaded via PHP API (proxied through api-proxy)
+ * - "/uploads/..."        → file uploaded via PHP API (served via /uploads proxy)
  * - "http..."             → external URL, used as-is
  * - ""                    → returns ""
  */
 export function resolveImgUrl(url: string | null | undefined): string {
   if (!url) return '';
   if (url.startsWith('static:')) return `${BASE_URL}${url.slice(7)}`;
-  if (url.startsWith('/uploads/')) return `${API_BASE}${url}`;
+  if (url.startsWith('/uploads/')) return `${BASE_URL}${url}`;
   return url;
 }
 

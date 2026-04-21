@@ -35,9 +35,21 @@ final class PdoConnectionFactory
         }
         $sslmode = $query['sslmode'] ?? null;
 
-        $pdoDsn = "pgsql:host={$host};port={$port};dbname={$dbname};options='--client_encoding=UTF8'";
+        // Neon SNI workaround: libpq antigo não suporta SNI, então
+        // passamos o endpoint ID explicitamente nas options da conexão.
+        // Extrai "ep-red-sunset-amk2tdir" de "ep-red-sunset-amk2tdir-pooler.c-5.us-east-1.aws.neon.tech"
+        $endpointId = null;
+        if (str_contains($host, 'neon.tech')) {
+            $firstLabel = explode('.', $host)[0];
+            $endpointId = preg_replace('/-pooler$/', '', $firstLabel);
+        }
+
+        $pdoDsn = "pgsql:host={$host};port={$port};dbname={$dbname}";
         if ($sslmode) {
             $pdoDsn .= ";sslmode={$sslmode}";
+        }
+        if ($endpointId) {
+            $pdoDsn .= ";options=endpoint={$endpointId}";
         }
 
         try {

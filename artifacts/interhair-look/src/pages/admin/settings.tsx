@@ -684,109 +684,180 @@ export default function AdminSettingsPage() {
             </>
           )}
 
-          {/* ── Manutenção ──────────────────────────────────────────────── */}
+          {/* ── Status do Site ──────────────────────────────────────────── */}
           {tab === 'manutencao' && (() => {
-            const isOn = form['site.maintenance_mode'] === 'true';
-            const token = form['site.maintenance_bypass_token'] ?? '';
-            const base = import.meta.env.BASE_URL?.replace(/\/$/, '') ?? '';
+            const status = form['site.site_status'] ?? 'online';
+            const token  = form['site.maintenance_bypass_token'] ?? '';
+            const base   = import.meta.env.BASE_URL?.replace(/\/$/, '') ?? '';
             const bypassUrl = token ? `${window.location.origin}${base}/?preview=${token}` : '';
+
+            const setStatus = (s: string) => {
+              set('site.site_status', s);
+              // keep legacy key in sync for backward compat
+              set('site.maintenance_mode', s === 'maintenance' ? 'true' : 'false');
+            };
+
+            type StatusCard = { key: string; emoji: string; label: string; sub: string; activeBg: string; activeBorder: string; activeText: string };
+            const cards: StatusCard[] = [
+              {
+                key: 'online',
+                emoji: '🟢',
+                label: 'Online',
+                sub: 'Visitantes acessam o site normalmente.',
+                activeBg: 'bg-emerald-50',
+                activeBorder: 'border-emerald-400',
+                activeText: 'text-emerald-700',
+              },
+              {
+                key: 'maintenance',
+                emoji: '🔴',
+                label: 'Em Manutenção',
+                sub: 'Exibe página de manutenção para visitantes.',
+                activeBg: 'bg-red-50',
+                activeBorder: 'border-red-400',
+                activeText: 'text-red-700',
+              },
+              {
+                key: 'development',
+                emoji: '🔵',
+                label: 'Em Desenvolvimento',
+                sub: 'Exibe página de desenvolvimento para visitantes.',
+                activeBg: 'bg-indigo-50',
+                activeBorder: 'border-indigo-400',
+                activeText: 'text-indigo-700',
+              },
+            ];
+
             return (
               <>
-                <div
-                  className={`rounded-2xl p-5 flex items-center gap-4 transition-all duration-500 ${
-                    isOn ? 'bg-red-50 border-2 border-red-300' : 'bg-emerald-50 border-2 border-emerald-300'
-                  }`}
-                >
-                  <div className={`w-14 h-14 rounded-xl flex items-center justify-center text-2xl shrink-0 ${isOn ? 'bg-red-100' : 'bg-emerald-100'}`}>
-                    {isOn ? '🔴' : '🟢'}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className={`text-base font-bold ${isOn ? 'text-red-700' : 'text-emerald-700'}`}>
-                      {isOn ? 'Site FORA DO AR — Manutenção Ativa' : 'Site ONLINE — Funcionando normalmente'}
-                    </p>
-                    <p className={`text-sm mt-0.5 ${isOn ? 'text-red-500' : 'text-emerald-500'}`}>
-                      {isOn
-                        ? 'Visitantes estão vendo a página de manutenção agora.'
-                        : 'Todos os visitantes têm acesso normal ao site.'}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => set('site.maintenance_mode', isOn ? 'false' : 'true')}
-                    className={`relative w-14 h-7 rounded-full transition-all duration-300 shrink-0 focus:outline-none focus:ring-2 focus:ring-offset-2 ${
-                      isOn ? 'bg-red-500 focus:ring-red-400' : 'bg-gray-200 focus:ring-emerald-400'
-                    }`}
-                    aria-label="Toggle manutenção"
-                  >
-                    <span className={`absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-white shadow-md transition-transform duration-300 ${isOn ? 'translate-x-7' : 'translate-x-0'}`} />
-                  </button>
+                <SectionTitle icon="🌐" title="Status do Site" />
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {cards.map(c => {
+                    const active = status === c.key;
+                    return (
+                      <button
+                        key={c.key}
+                        type="button"
+                        onClick={() => setStatus(c.key)}
+                        className={`relative rounded-2xl p-4 text-left transition-all duration-300 border-2 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary/30 ${
+                          active
+                            ? `${c.activeBg} ${c.activeBorder}`
+                            : 'bg-muted/40 border-border hover:border-muted-foreground/40'
+                        }`}
+                      >
+                        {active && (
+                          <span className="absolute top-3 right-3 w-5 h-5 rounded-full bg-current flex items-center justify-center">
+                            <svg className={`w-3 h-3 ${c.activeText}`} viewBox="0 0 12 12" fill="none">
+                              <path d="M2 6l3 3 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                            </svg>
+                          </span>
+                        )}
+                        <span className="text-2xl mb-2 block">{c.emoji}</span>
+                        <p className={`text-sm font-bold ${active ? c.activeText : 'text-foreground'}`}>{c.label}</p>
+                        <p className="text-xs mt-0.5 text-muted-foreground leading-snug">{c.sub}</p>
+                      </button>
+                    );
+                  })}
                 </div>
 
-                {isOn && (
-                  <div className="flex items-start gap-2 px-4 py-3 rounded-xl bg-amber-50 border border-amber-300 text-sm text-amber-800">
+                {status !== 'online' && (
+                  <div className={`flex items-start gap-2 px-4 py-3 rounded-xl text-sm ${
+                    status === 'maintenance'
+                      ? 'bg-amber-50 border border-amber-300 text-amber-800'
+                      : 'bg-indigo-50 border border-indigo-300 text-indigo-800'
+                  }`}>
                     <span className="text-base shrink-0">⚠️</span>
-                    <p><strong>Atenção:</strong> O site está inacessível para o público. Clique em <strong>Salvar Alterações</strong> para confirmar.</p>
+                    <p>
+                      <strong>Atenção:</strong> O site está inacessível para visitantes.
+                      Clique em <strong>Salvar Alterações</strong> para confirmar.
+                    </p>
                   </div>
                 )}
 
-                <SectionTitle icon="💬" title="Mensagem para os Visitantes" />
-                <div className="space-y-1">
-                  <label className="block text-sm font-medium text-foreground">Texto exibido na página de manutenção</label>
-                  <textarea
-                    rows={3}
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 transition"
-                    placeholder="Estamos aprimorando nossa plataforma..."
-                    value={form['site.maintenance_message'] ?? ''}
-                    onChange={e => set('site.maintenance_message', e.target.value)}
-                  />
-                </div>
+                {/* Manutenção sub-options */}
+                {status === 'maintenance' && (
+                  <>
+                    <SectionTitle icon="💬" title="Mensagem para os Visitantes" />
+                    <div className="space-y-1">
+                      <label className="block text-sm font-medium text-foreground">Texto exibido na página de manutenção</label>
+                      <textarea
+                        rows={3}
+                        className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 transition"
+                        placeholder="Estamos aprimorando nossa plataforma..."
+                        value={form['site.maintenance_message'] ?? ''}
+                        onChange={e => set('site.maintenance_message', e.target.value)}
+                      />
+                    </div>
 
-                <SectionTitle icon="⏰" title="Previsão de Retorno (opcional)" />
-                <div className="space-y-1">
-                  <label className="block text-sm font-medium text-foreground">Data e hora de retorno</label>
-                  <input
-                    type="datetime-local"
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 transition"
-                    value={form['site.maintenance_end_time'] ?? ''}
-                    onChange={e => set('site.maintenance_end_time', e.target.value)}
-                  />
-                  <p className="text-xs text-muted-foreground">Um contador regressivo será exibido. Deixe em branco para não mostrar.</p>
-                  {form['site.maintenance_end_time'] && (
-                    <button type="button" onClick={() => set('site.maintenance_end_time', '')} className="text-xs text-muted-foreground underline hover:text-foreground">
-                      Limpar data
-                    </button>
-                  )}
-                </div>
+                    <SectionTitle icon="⏰" title="Previsão de Retorno (opcional)" />
+                    <div className="space-y-1">
+                      <label className="block text-sm font-medium text-foreground">Data e hora de retorno</label>
+                      <input
+                        type="datetime-local"
+                        className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 transition"
+                        value={form['site.maintenance_end_time'] ?? ''}
+                        onChange={e => set('site.maintenance_end_time', e.target.value)}
+                      />
+                      <p className="text-xs text-muted-foreground">Um contador regressivo será exibido. Deixe em branco para não mostrar.</p>
+                      {form['site.maintenance_end_time'] && (
+                        <button type="button" onClick={() => set('site.maintenance_end_time', '')} className="text-xs text-muted-foreground underline hover:text-foreground">
+                          Limpar data
+                        </button>
+                      )}
+                    </div>
 
-                <SectionTitle icon="🔑" title="Token de Acesso (Bypass)" />
-                <div className="space-y-3">
-                  <p className="text-sm text-muted-foreground">Com este link, você pode visualizar o site normalmente mesmo com manutenção ativa.</p>
-                  <div className="flex gap-2">
-                    <input readOnly className="flex-1 px-3 py-2 text-xs rounded-lg border border-border bg-muted font-mono" value={token || '(nenhum token gerado)'} />
-                    <button
-                      type="button"
-                      onClick={() => set('site.maintenance_bypass_token', generateToken())}
-                      className="px-3 py-2 rounded-lg text-xs font-medium bg-muted hover:bg-muted/70 border border-border transition whitespace-nowrap"
-                    >
-                      {token ? '🔄 Regenerar' : '✨ Gerar Token'}
-                    </button>
-                  </div>
-                  {token && bypassUrl && (
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2 p-3 rounded-lg bg-muted border border-border">
-                        <p className="flex-1 text-xs font-mono text-muted-foreground break-all">{bypassUrl}</p>
+                    <SectionTitle icon="🔑" title="Token de Acesso (Bypass)" />
+                    <div className="space-y-3">
+                      <p className="text-sm text-muted-foreground">Com este link, você pode visualizar o site normalmente mesmo com manutenção ativa.</p>
+                      <div className="flex gap-2">
+                        <input readOnly className="flex-1 px-3 py-2 text-xs rounded-lg border border-border bg-muted font-mono" value={token || '(nenhum token gerado)'} />
                         <button
                           type="button"
-                          onClick={() => navigator.clipboard.writeText(bypassUrl)}
-                          className="text-xs px-2 py-1 rounded bg-background border border-border hover:bg-muted transition whitespace-nowrap"
+                          onClick={() => set('site.maintenance_bypass_token', generateToken())}
+                          className="px-3 py-2 rounded-lg text-xs font-medium bg-muted hover:bg-muted/70 border border-border transition whitespace-nowrap"
                         >
-                          📋 Copiar
+                          {token ? '🔄 Regenerar' : '✨ Gerar Token'}
                         </button>
                       </div>
-                      <p className="text-xs text-muted-foreground">💡 Salve as alterações antes de usar o link.</p>
+                      {token && bypassUrl && (
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-2 p-3 rounded-lg bg-muted border border-border">
+                            <p className="flex-1 text-xs font-mono text-muted-foreground break-all">{bypassUrl}</p>
+                            <button
+                              type="button"
+                              onClick={() => navigator.clipboard.writeText(bypassUrl)}
+                              className="text-xs px-2 py-1 rounded bg-background border border-border hover:bg-muted transition whitespace-nowrap"
+                            >
+                              📋 Copiar
+                            </button>
+                          </div>
+                          <p className="text-xs text-muted-foreground">💡 Salve as alterações antes de usar o link.</p>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
+                  </>
+                )}
+
+                {/* Desenvolvimento sub-options */}
+                {status === 'development' && (
+                  <>
+                    <SectionTitle icon="💬" title="Mensagem para os Visitantes" />
+                    <div className="space-y-1">
+                      <label className="block text-sm font-medium text-foreground">Texto exibido na página de desenvolvimento</label>
+                      <textarea
+                        rows={3}
+                        className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 transition"
+                        placeholder="Estamos construindo algo incrível..."
+                        value={form['site.dev_message'] ?? ''}
+                        onChange={e => set('site.dev_message', e.target.value)}
+                      />
+                    </div>
+                    <div className="flex items-start gap-2 px-4 py-3 rounded-xl bg-indigo-50 border border-indigo-200 text-sm text-indigo-700">
+                      <span className="text-base shrink-0">💡</span>
+                      <p>A página de desenvolvimento exibe barras de progresso animadas e um terminal de deploy para dar uma impressão profissional aos visitantes.</p>
+                    </div>
+                  </>
+                )}
               </>
             );
           })()}

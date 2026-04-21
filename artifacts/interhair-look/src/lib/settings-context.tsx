@@ -35,6 +35,8 @@ const DEFAULTS: SiteSettings = {
   'site.maintenance_message':      'Estamos aprimorando nossa plataforma para oferecer uma experiência ainda melhor. Voltamos em breve!',
   'site.maintenance_end_time':     '',
   'site.maintenance_bypass_token': '',
+  'site.site_status':              'online',
+  'site.dev_message':              'Estamos construindo algo incrível. Novas funcionalidades chegando em breve!',
 };
 
 interface SettingsContextType {

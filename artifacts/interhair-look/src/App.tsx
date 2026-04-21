@@ -7,6 +7,7 @@ import { SettingsProvider, useSettings } from "@/lib/settings-context";
 import NotFound from "@/pages/not-found";
 import LoginPage from "@/pages/login";
 import MaintenancePage from "@/pages/maintenance";
+import DevModePage from "@/pages/devmode";
 import { useEffect } from "react";
 import DashboardPage from "@/pages/admin/dashboard";
 import ProductsPage from "@/pages/admin/products";
@@ -69,13 +70,22 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
   return <Component />;
 }
 
-/** Guards public store routes when maintenance mode is active. */
+/** Guards public store routes when maintenance/dev mode is active. */
 function MaintenanceGuard({ children }: { children: React.ReactNode }) {
   const { settings, isLoaded } = useSettings();
   const [location] = useLocation();
 
   const bypassToken = settings['site.maintenance_bypass_token'];
-  const isMaintenanceOn = settings['site.maintenance_mode'] === 'true';
+
+  // site_status is the new unified key; fall back to legacy maintenance_mode
+  const siteStatus = settings['site.site_status'] && settings['site.site_status'] !== 'online'
+    ? settings['site.site_status']
+    : settings['site.maintenance_mode'] === 'true'
+      ? 'maintenance'
+      : 'online';
+
+  const isMaintenanceOn = siteStatus === 'maintenance';
+  const isDevModeOn     = siteStatus === 'development';
 
   useEffect(() => {
     if (!bypassToken) return;
@@ -87,15 +97,18 @@ function MaintenanceGuard({ children }: { children: React.ReactNode }) {
   }, [bypassToken]);
 
   if (!isLoaded) return null;
-  if (!isMaintenanceOn) return <>{children}</>;
+  if (!isMaintenanceOn && !isDevModeOn) return <>{children}</>;
 
   const isExempt = location.startsWith('/admin') || location === '/login';
   if (isExempt) return <>{children}</>;
 
-  const stored = sessionStorage.getItem('ih_maintenance_bypass');
-  if (bypassToken && stored === bypassToken) return <>{children}</>;
+  if (isMaintenanceOn) {
+    const stored = sessionStorage.getItem('ih_maintenance_bypass');
+    if (bypassToken && stored === bypassToken) return <>{children}</>;
+    return <MaintenancePage />;
+  }
 
-  return <MaintenancePage />;
+  return <DevModePage />;
 }
 
 function Router() {

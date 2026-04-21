@@ -16,44 +16,16 @@ const app: Express = express();
 const isProduction = process.env.NODE_ENV === "production";
 const phpApiUrl = process.env.PHP_API_URL ?? "http://127.0.0.1:8000";
 
-// ── Stripe webhook BEFORE express.json() ──────────────────────────────────
-app.post(
-  "/api-proxy/stripe/webhook",
-  express.raw({ type: "application/json" }),
-  async (req, res): Promise<void> => {
-    const signature = req.headers["stripe-signature"];
-    if (!signature) {
-      res.status(400).json({ error: "Missing stripe-signature" });
-      return;
-    }
-
-    try {
-      const sig = Array.isArray(signature) ? signature[0] : signature;
-      await WebhookHandlers.processWebhook(req.body as Buffer, sig);
-      res.status(200).json({ received: true });
-    } catch (error: any) {
-      logger.error({ err: error }, "Webhook error");
-      res.status(400).json({ error: "Webhook processing error" });
-    }
-  }
-);
-
 // ── Logging ────────────────────────────────────────────────────────────────
 app.use(
   pinoHttp({
     logger,
     serializers: {
       req(req) {
-        return {
-          id: req.id,
-          method: req.method,
-          url: req.url?.split("?")[0],
-        };
+        return { id: req.id, method: req.method, url: req.url?.split("?")[0] };
       },
       res(res) {
-        return {
-          statusCode: res.statusCode,
-        };
+        return { statusCode: res.statusCode };
       },
     },
   })
@@ -73,14 +45,35 @@ app.use(
   })
 );
 
-// ── General middleware ─────────────────────────────────────────────────────
+// ── CORS ──────────────────────────────────────────────────────────────────
 app.use(cors({ origin: true, credentials: true }));
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+
+// ── Stripe webhook — raw body, handled locally before any proxy ───────────
+// IMPORTANT: must be registered BEFORE express.json() and before the proxy
+app.post(
+  "/api-proxy/stripe/webhook",
+  express.raw({ type: "application/json" }),
+  async (req, res): Promise<void> => {
+    const signature = req.headers["stripe-signature"];
+    if (!signature) {
+      res.status(400).json({ error: "Missing stripe-signature" });
+      return;
+    }
+    try {
+      const sig = Array.isArray(signature) ? signature[0] : signature;
+      await WebhookHandlers.processWebhook(req.body as Buffer, sig);
+      res.status(200).json({ received: true });
+    } catch (error: any) {
+      logger.error({ err: error }, "Webhook error");
+      res.status(400).json({ error: "Webhook processing error" });
+    }
+  }
+);
 
 // ── Proxy: /api-proxy/* → PHP API /api/* ─────────────────────────────────
-// Express strips "/api-proxy" prefix before passing to middleware.
-// pathRewrite re-adds "/api" so PHP receives the correct path.
+// CRITICAL: must be BEFORE express.json() so POST bodies are not consumed
+// before being forwarded. ECONNRESET occurs when the body stream is exhausted.
+// Express strips "/api-proxy" prefix; pathRewrite re-adds "/api".
 // e.g. POST /api-proxy/auth/login → PHP receives POST /api/auth/login
 app.use(
   "/api-proxy",
@@ -93,6 +86,7 @@ app.use(
 );
 
 // ── Proxy: /uploads/* → PHP server /uploads/* ────────────────────────────
+// Also before body parsing — avoids stream consumption for multipart uploads
 app.use(
   "/uploads",
   createProxyMiddleware({
@@ -104,6 +98,10 @@ app.use(
 );
 
 logger.info({ phpApiUrl }, "PHP API proxy configured (api-proxy → PHP /api)");
+
+// ── Body parsing — only needed for routes below (none currently) ──────────
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 
 // ── Frontend React (static files) ─────────────────────────────────────────
 const publicDir = path.resolve(__dirname, "..", "public");

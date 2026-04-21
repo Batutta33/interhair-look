@@ -82,7 +82,7 @@ final class Kernel
         );
 
         $jwtSecret    = (string) ($_ENV['JWT_SECRET']      ?? getenv('JWT_SECRET')      ?: 'interhair-dev-secret-2024');
-        $corsOrigin   = $_ENV['CORS_ORIGIN']  ?? getenv('CORS_ORIGIN')  ?? '*';
+        $corsOrigin   = (string) ($_ENV['CORS_ORIGIN'] ?? getenv('CORS_ORIGIN') ?: '*');
         $appSecret    = (string) ($_ENV['SESSION_SECRET'] ?? getenv('SESSION_SECRET') ?: 'interhair-fallback-secret-change-in-prod');
         $isProduction = ($_ENV['APP_ENV'] ?? getenv('APP_ENV') ?? 'development') === 'production';
 

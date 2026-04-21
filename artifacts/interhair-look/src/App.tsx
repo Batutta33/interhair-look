@@ -1,11 +1,13 @@
-import { Switch, Route, Router as WouterRouter, Redirect } from "wouter";
+import { Switch, Route, Router as WouterRouter, Redirect, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
-import { SettingsProvider } from "@/lib/settings-context";
+import { SettingsProvider, useSettings } from "@/lib/settings-context";
 import NotFound from "@/pages/not-found";
 import LoginPage from "@/pages/login";
+import MaintenancePage from "@/pages/maintenance";
+import { useEffect } from "react";
 import DashboardPage from "@/pages/admin/dashboard";
 import ProductsPage from "@/pages/admin/products";
 import OrdersPage from "@/pages/admin/orders";
@@ -67,8 +69,38 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
   return <Component />;
 }
 
+/** Guards public store routes when maintenance mode is active. */
+function MaintenanceGuard({ children }: { children: React.ReactNode }) {
+  const { settings, isLoaded } = useSettings();
+  const [location] = useLocation();
+
+  const bypassToken = settings['site.maintenance_bypass_token'];
+  const isMaintenanceOn = settings['site.maintenance_mode'] === 'true';
+
+  useEffect(() => {
+    if (!bypassToken) return;
+    const params = new URLSearchParams(window.location.search);
+    const urlToken = params.get('preview');
+    if (urlToken && urlToken === bypassToken) {
+      sessionStorage.setItem('ih_maintenance_bypass', urlToken);
+    }
+  }, [bypassToken]);
+
+  if (!isLoaded) return null;
+  if (!isMaintenanceOn) return <>{children}</>;
+
+  const isExempt = location.startsWith('/admin') || location === '/login';
+  if (isExempt) return <>{children}</>;
+
+  const stored = sessionStorage.getItem('ih_maintenance_bypass');
+  if (bypassToken && stored === bypassToken) return <>{children}</>;
+
+  return <MaintenancePage />;
+}
+
 function Router() {
   return (
+    <MaintenanceGuard>
     <Switch>
       {/* Public store */}
       <Route path="/" component={HomePage} />
@@ -100,6 +132,7 @@ function Router() {
 
       <Route component={NotFound} />
     </Switch>
+    </MaintenanceGuard>
   );
 }
 

@@ -31,6 +31,10 @@ const DEFAULTS: SiteSettings = {
   'notify.min_level':'error',
   'site.logo_url':   '',
   'site.favicon_url':'',
+  'site.maintenance_mode':         'false',
+  'site.maintenance_message':      'Estamos aprimorando nossa plataforma para oferecer uma experiência ainda melhor. Voltamos em breve!',
+  'site.maintenance_end_time':     '',
+  'site.maintenance_bypass_token': '',
 };
 
 interface SettingsContextType {

@@ -6,19 +6,26 @@ import { useToast } from '@/hooks/use-toast';
 
 const API_BASE = import.meta.env.BASE_URL.replace(/\/$/, '') + '/api';
 
-type TabId = 'empresa' | 'whatsapp' | 'redes' | 'seo' | 'mapa' | 'smtp' | 'media';
+type TabId = 'empresa' | 'whatsapp' | 'redes' | 'seo' | 'mapa' | 'smtp' | 'media' | 'manutencao';
 
 interface Tab { id: TabId; label: string; icon: string }
 
 const TABS: Tab[] = [
-  { id: 'empresa',   label: 'Empresa',       icon: '🏢' },
-  { id: 'media',     label: 'Logo & Ícone',  icon: '🖼️' },
-  { id: 'whatsapp',  label: 'WhatsApp',      icon: '💬' },
-  { id: 'redes',     label: 'Redes Sociais', icon: '📱' },
-  { id: 'seo',       label: 'SEO',           icon: '🔍' },
-  { id: 'mapa',      label: 'Mapa',          icon: '🗺️' },
-  { id: 'smtp',      label: 'E-mail',        icon: '✉️' },
+  { id: 'empresa',    label: 'Empresa',       icon: '🏢' },
+  { id: 'media',      label: 'Logo & Ícone',  icon: '🖼️' },
+  { id: 'whatsapp',   label: 'WhatsApp',      icon: '💬' },
+  { id: 'redes',      label: 'Redes Sociais', icon: '📱' },
+  { id: 'seo',        label: 'SEO',           icon: '🔍' },
+  { id: 'mapa',       label: 'Mapa',          icon: '🗺️' },
+  { id: 'smtp',       label: 'E-mail',        icon: '✉️' },
+  { id: 'manutencao', label: 'Manutenção',    icon: '🔧' },
 ];
+
+function generateToken(): string {
+  const arr = new Uint8Array(18);
+  crypto.getRandomValues(arr);
+  return Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('');
+}
 
 function Field({
   label, name, value, onChange, type = 'text', placeholder, hint, textarea,
@@ -676,6 +683,114 @@ export default function AdminSettingsPage() {
               )}
             </>
           )}
+
+          {/* ── Manutenção ──────────────────────────────────────────────── */}
+          {tab === 'manutencao' && (() => {
+            const isOn = form['site.maintenance_mode'] === 'true';
+            const token = form['site.maintenance_bypass_token'] ?? '';
+            const base = import.meta.env.BASE_URL?.replace(/\/$/, '') ?? '';
+            const bypassUrl = token ? `${window.location.origin}${base}/?preview=${token}` : '';
+            return (
+              <>
+                <div
+                  className={`rounded-2xl p-5 flex items-center gap-4 transition-all duration-500 ${
+                    isOn ? 'bg-red-50 border-2 border-red-300' : 'bg-emerald-50 border-2 border-emerald-300'
+                  }`}
+                >
+                  <div className={`w-14 h-14 rounded-xl flex items-center justify-center text-2xl shrink-0 ${isOn ? 'bg-red-100' : 'bg-emerald-100'}`}>
+                    {isOn ? '🔴' : '🟢'}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className={`text-base font-bold ${isOn ? 'text-red-700' : 'text-emerald-700'}`}>
+                      {isOn ? 'Site FORA DO AR — Manutenção Ativa' : 'Site ONLINE — Funcionando normalmente'}
+                    </p>
+                    <p className={`text-sm mt-0.5 ${isOn ? 'text-red-500' : 'text-emerald-500'}`}>
+                      {isOn
+                        ? 'Visitantes estão vendo a página de manutenção agora.'
+                        : 'Todos os visitantes têm acesso normal ao site.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => set('site.maintenance_mode', isOn ? 'false' : 'true')}
+                    className={`relative w-14 h-7 rounded-full transition-all duration-300 shrink-0 focus:outline-none focus:ring-2 focus:ring-offset-2 ${
+                      isOn ? 'bg-red-500 focus:ring-red-400' : 'bg-gray-200 focus:ring-emerald-400'
+                    }`}
+                    aria-label="Toggle manutenção"
+                  >
+                    <span className={`absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-white shadow-md transition-transform duration-300 ${isOn ? 'translate-x-7' : 'translate-x-0'}`} />
+                  </button>
+                </div>
+
+                {isOn && (
+                  <div className="flex items-start gap-2 px-4 py-3 rounded-xl bg-amber-50 border border-amber-300 text-sm text-amber-800">
+                    <span className="text-base shrink-0">⚠️</span>
+                    <p><strong>Atenção:</strong> O site está inacessível para o público. Clique em <strong>Salvar Alterações</strong> para confirmar.</p>
+                  </div>
+                )}
+
+                <SectionTitle icon="💬" title="Mensagem para os Visitantes" />
+                <div className="space-y-1">
+                  <label className="block text-sm font-medium text-foreground">Texto exibido na página de manutenção</label>
+                  <textarea
+                    rows={3}
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 transition"
+                    placeholder="Estamos aprimorando nossa plataforma..."
+                    value={form['site.maintenance_message'] ?? ''}
+                    onChange={e => set('site.maintenance_message', e.target.value)}
+                  />
+                </div>
+
+                <SectionTitle icon="⏰" title="Previsão de Retorno (opcional)" />
+                <div className="space-y-1">
+                  <label className="block text-sm font-medium text-foreground">Data e hora de retorno</label>
+                  <input
+                    type="datetime-local"
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 transition"
+                    value={form['site.maintenance_end_time'] ?? ''}
+                    onChange={e => set('site.maintenance_end_time', e.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground">Um contador regressivo será exibido. Deixe em branco para não mostrar.</p>
+                  {form['site.maintenance_end_time'] && (
+                    <button type="button" onClick={() => set('site.maintenance_end_time', '')} className="text-xs text-muted-foreground underline hover:text-foreground">
+                      Limpar data
+                    </button>
+                  )}
+                </div>
+
+                <SectionTitle icon="🔑" title="Token de Acesso (Bypass)" />
+                <div className="space-y-3">
+                  <p className="text-sm text-muted-foreground">Com este link, você pode visualizar o site normalmente mesmo com manutenção ativa.</p>
+                  <div className="flex gap-2">
+                    <input readOnly className="flex-1 px-3 py-2 text-xs rounded-lg border border-border bg-muted font-mono" value={token || '(nenhum token gerado)'} />
+                    <button
+                      type="button"
+                      onClick={() => set('site.maintenance_bypass_token', generateToken())}
+                      className="px-3 py-2 rounded-lg text-xs font-medium bg-muted hover:bg-muted/70 border border-border transition whitespace-nowrap"
+                    >
+                      {token ? '🔄 Regenerar' : '✨ Gerar Token'}
+                    </button>
+                  </div>
+                  {token && bypassUrl && (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2 p-3 rounded-lg bg-muted border border-border">
+                        <p className="flex-1 text-xs font-mono text-muted-foreground break-all">{bypassUrl}</p>
+                        <button
+                          type="button"
+                          onClick={() => navigator.clipboard.writeText(bypassUrl)}
+                          className="text-xs px-2 py-1 rounded bg-background border border-border hover:bg-muted transition whitespace-nowrap"
+                        >
+                          📋 Copiar
+                        </button>
+                      </div>
+                      <p className="text-xs text-muted-foreground">💡 Salve as alterações antes de usar o link.</p>
+                    </div>
+                  )}
+                </div>
+              </>
+            );
+          })()}
+
         </div>
 
         {/* Floating save reminder */}

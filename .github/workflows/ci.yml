@@ -1,13 +1,10 @@
-# Cole este conteúdo em: .github/workflows/ci.yml
-# (Crie o arquivo manualmente no GitHub — github.com/anselmo40/interhair-look)
-
-name: CI — Build & Lint
+name: CI — Build & Typecheck
 
 on:
   push:
-    branches: [develop]
+    branches: [main]
   pull_request:
-    branches: [main, develop]
+    branches: [main]
 
 jobs:
   build:
@@ -33,7 +30,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build api-server (Node.js)
-        run: node artifacts/api-server/build.mjs
+        run: pnpm --filter @workspace/api-server run build
 
       - name: Build frontend (React)
         run: BASE_PATH=/ PORT=3000 pnpm --filter @workspace/interhair-look run build

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useLocation, useSearch } from 'wouter';
 import { useAuth } from '@/lib/auth-context';
 import { Link } from 'wouter';
-import { ShieldAlert, Eye, EyeOff } from 'lucide-react';
+import { ShieldAlert, Eye, EyeOff, Sparkles, ShieldCheck, LockKeyhole } from 'lucide-react';
 
 const ADMIN_ROLES = ['super_admin', 'admin', 'manager', 'operator'];
 
@@ -78,113 +78,149 @@ export default function LoginPage() {
   const isBlocked = blockedFor > 0;
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4">
-      <div className="w-full max-w-sm">
-        {/* Logo + title */}
-        <div className="text-center mb-8">
-          <Link href="/">
-            <img
-              src={`${import.meta.env.BASE_URL?.replace(/\/$/, '')}/images/logo.png`}
-              alt="Interhair Look"
-              className="w-24 h-24 object-contain mx-auto mb-2 cursor-pointer"
-            />
-          </Link>
-          <h1 className="text-2xl font-bold" style={{ fontFamily: 'var(--app-font-serif)' }}>
-            Interhair Look
-          </h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            {isStorePage ? 'Área de membros' : 'Área administrativa'}
+    <div className="relative min-h-screen overflow-hidden bg-[#0b0b0b] text-white">
+      <div className="pointer-events-none absolute inset-0">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(201,162,39,0.18),transparent_40%),radial-gradient(circle_at_bottom_left,rgba(201,162,39,0.15),transparent_45%)]" />
+        <div className="absolute inset-0 bg-[linear-gradient(120deg,rgba(255,255,255,0.02)_0%,rgba(255,255,255,0.01)_30%,rgba(201,162,39,0.08)_100%)]" />
+      </div>
+
+      <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-6xl items-center px-4 py-10 sm:px-6 lg:grid lg:grid-cols-2 lg:gap-10">
+        <section className="mb-8 hidden rounded-3xl border border-[#c9a227]/20 bg-white/[0.03] p-8 shadow-[0_20px_60px_rgba(0,0,0,0.45)] backdrop-blur-sm lg:block">
+          <div className="mb-8 flex items-center gap-3">
+            <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-[#c9a227]/20 text-[#f0d98e]">
+              <Sparkles className="h-6 w-6" />
+            </div>
+            <div>
+              <p className="text-xs uppercase tracking-[0.25em] text-[#c9a227]">Admin Experience</p>
+              <h1 className="text-3xl font-bold leading-tight" style={{ fontFamily: 'var(--app-font-serif)' }}>
+                Interhair Look
+              </h1>
+            </div>
+          </div>
+
+          <p className="max-w-md text-sm leading-relaxed text-zinc-300">
+            Painel administrativo premium para acompanhar pedidos, clientes e conteúdos da plataforma com rapidez e segurança.
           </p>
-        </div>
 
-        {/* Card */}
-        <div className="bg-card border border-card-border rounded-xl shadow-lg p-6">
-          <h2 className="text-lg font-semibold mb-1">Entrar</h2>
-          {isStorePage && (
-            <p className="text-sm text-muted-foreground mb-4">
-              Faça login com as credenciais que recebeu para acessar o conteúdo exclusivo.
-            </p>
-          )}
-
-          {/* Rate-limit banner */}
-          {isBlocked && (
-            <div className="flex items-start gap-3 bg-orange-50 border border-orange-200 rounded-lg p-3 mb-4">
-              <ShieldAlert className="h-5 w-5 text-orange-500 shrink-0 mt-0.5" />
+          <div className="mt-8 space-y-4">
+            <div className="flex items-start gap-3 rounded-xl border border-white/10 bg-black/20 p-4">
+              <ShieldCheck className="mt-0.5 h-5 w-5 text-[#d4af37]" />
               <div>
-                <p className="text-sm font-medium text-orange-800">Acesso temporariamente bloqueado</p>
-                <p className="text-xs text-orange-600 mt-0.5">
-                  Muitas tentativas incorretas. Tente novamente em{' '}
-                  <span className="font-bold tabular-nums">{formatCountdown(blockedFor)}</span>.
-                </p>
+                <p className="text-sm font-semibold text-zinc-100">Acesso protegido</p>
+                <p className="text-xs text-zinc-400">Controle de autenticação com bloqueio por tentativas inválidas.</p>
               </div>
             </div>
-          )}
-
-          {/* Generic error */}
-          {error && !isBlocked && (
-            <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg p-3 mb-4">
-              {error}
+            <div className="flex items-start gap-3 rounded-xl border border-white/10 bg-black/20 p-4">
+              <LockKeyhole className="mt-0.5 h-5 w-5 text-[#d4af37]" />
+              <div>
+                <p className="text-sm font-semibold text-zinc-100">Sessão segura</p>
+                <p className="text-xs text-zinc-400">Navegação administrativa com foco em proteção de dados.</p>
+              </div>
             </div>
-          )}
+          </div>
+        </section>
 
-          <form onSubmit={handleSubmit} className="space-y-4 mt-4">
-            <div>
-              <label className="block text-sm font-medium mb-1">E-mail</label>
-              <input
-                type="email"
-                value={email}
-                onChange={e => setEmail(e.target.value)}
-                className="w-full px-3 py-2 border border-input rounded-lg bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
-                required
-                autoComplete="email"
-                placeholder="seu@email.com"
-                disabled={isBlocked}
-              />
+        <section className="w-full">
+          <div className="mx-auto w-full max-w-md rounded-3xl border border-[#c9a227]/30 bg-[#111111]/90 p-6 shadow-[0_24px_60px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:p-8">
+            <div className="mb-6 text-center">
+              <Link href="/">
+                <img
+                  src={`${import.meta.env.BASE_URL?.replace(/\/$/, '')}/images/logo.png`}
+                  alt="Interhair Look"
+                  className="mx-auto mb-3 h-20 w-20 cursor-pointer object-contain drop-shadow-[0_0_12px_rgba(201,162,39,0.35)]"
+                />
+              </Link>
+              <h2 className="text-2xl font-bold text-white" style={{ fontFamily: 'var(--app-font-serif)' }}>
+                {isStorePage ? 'Área de membros' : 'Área administrativa'}
+              </h2>
+              <p className="mt-1 text-sm text-zinc-400">
+                {isStorePage
+                  ? 'Acesse seu conteúdo exclusivo com suas credenciais.'
+                  : 'Acesse o painel de gestão da Interhair Look.'}
+              </p>
             </div>
-            <div>
-              <label className="block text-sm font-medium mb-1">Senha</label>
-              <div className="relative">
+
+            {isBlocked && (
+              <div className="mb-4 flex items-start gap-3 rounded-xl border border-orange-300/40 bg-orange-500/10 p-3">
+                <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-orange-300" />
+                <div>
+                  <p className="text-sm font-medium text-orange-100">Acesso temporariamente bloqueado</p>
+                  <p className="mt-0.5 text-xs text-orange-200/90">
+                    Muitas tentativas incorretas. Tente novamente em{' '}
+                    <span className="font-bold tabular-nums">{formatCountdown(blockedFor)}</span>.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {error && !isBlocked && (
+              <div className="mb-4 rounded-xl border border-red-400/40 bg-red-500/10 p-3 text-sm text-red-200">
+                {error}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+              <div>
+                <label className="mb-1 block text-sm font-medium text-zinc-200">E-mail</label>
                 <input
-                  type={showPw ? 'text' : 'password'}
-                  value={password}
-                  onChange={e => setPassword(e.target.value)}
-                  className="w-full px-3 py-2 pr-10 border border-input rounded-lg bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
+                  type="email"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  className="w-full rounded-xl border border-zinc-700 bg-zinc-900/80 px-3 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-[#c9a227] focus:outline-none focus:ring-2 focus:ring-[#c9a227]/30 disabled:opacity-50"
                   required
-                  autoComplete="current-password"
-                  placeholder="••••••••"
+                  autoComplete="email"
+                  placeholder="seu@email.com"
                   disabled={isBlocked}
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPw(v => !v)}
-                  tabIndex={-1}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
               </div>
-            </div>
-            <button
-              type="submit"
-              disabled={loading || isBlocked}
-              className="w-full gold-gradient text-white font-semibold py-2.5 rounded-lg shadow hover:opacity-90 transition-opacity disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              {loading ? 'Entrando...' : isBlocked ? `Bloqueado (${formatCountdown(blockedFor)})` : 'Entrar'}
-            </button>
-          </form>
-        </div>
 
-        {isStorePage && (
-          <p className="text-center text-sm text-muted-foreground mt-4">
-            <Link href={redirectTo!} className="hover:underline" style={{ color: '#c9a227' }}>
-              ← Voltar sem fazer login
-            </Link>
-          </p>
-        )}
+              <div>
+                <label className="mb-1 block text-sm font-medium text-zinc-200">Senha</label>
+                <div className="relative">
+                  <input
+                    type={showPw ? 'text' : 'password'}
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    className="w-full rounded-xl border border-zinc-700 bg-zinc-900/80 px-3 py-2.5 pr-10 text-sm text-white placeholder:text-zinc-500 focus:border-[#c9a227] focus:outline-none focus:ring-2 focus:ring-[#c9a227]/30 disabled:opacity-50"
+                    required
+                    autoComplete="current-password"
+                    placeholder="••••••••"
+                    disabled={isBlocked}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPw(v => !v)}
+                    tabIndex={-1}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 transition-colors hover:text-[#d4af37]"
+                    aria-label={showPw ? 'Ocultar senha' : 'Mostrar senha'}
+                  >
+                    {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
 
-        <p className="text-center text-xs text-muted-foreground mt-4">
-          Interhair Look &copy; {new Date().getFullYear()}
-        </p>
+              <button
+                type="submit"
+                disabled={loading || isBlocked}
+                className="w-full rounded-xl bg-gradient-to-r from-[#a37f12] via-[#c9a227] to-[#e2c66d] py-2.5 font-semibold text-black shadow-[0_10px_24px_rgba(201,162,39,0.35)] transition-all hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {loading ? 'Entrando...' : isBlocked ? `Bloqueado (${formatCountdown(blockedFor)})` : 'Entrar no painel'}
+              </button>
+            </form>
+
+            {isStorePage && (
+              <p className="mt-4 text-center text-sm text-zinc-400">
+                <Link href={redirectTo!} className="text-[#d4af37] hover:underline">
+                  ← Voltar sem fazer login
+                </Link>
+              </p>
+            )}
+
+            <p className="mt-6 text-center text-xs text-zinc-500">
+              Interhair Look &copy; {new Date().getFullYear()}
+            </p>
+          </div>
+        </section>
       </div>
     </div>
   );

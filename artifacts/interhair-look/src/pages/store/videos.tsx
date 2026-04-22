@@ -338,6 +338,8 @@ export default function VideosPage() {
                         src={active.thumbUrl}
                         alt={active.title}
                         className="w-full h-full object-cover opacity-40"
+                        loading="eager"
+                        decoding="async"
                         onError={e => {
                           (e.target as HTMLImageElement).src =
                             "https://via.placeholder.com/1280x720/1a3a2a/ffffff?text=Exclusivo";
@@ -430,6 +432,8 @@ export default function VideosPage() {
                             src={v.thumbUrl}
                             alt={v.title}
                             className={`w-full h-full object-cover ${isExclusive && !isActive ? "opacity-60" : ""}`}
+                            loading="lazy"
+                            decoding="async"
                             onError={e => {
                               (e.target as HTMLImageElement).src =
                                 "https://via.placeholder.com/480x270/1a3a2a/ffffff?text=Vídeo";

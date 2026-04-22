@@ -1,7 +1,7 @@
 import express, { type Express } from "express";
 import cors from "cors";
 import pinoHttp from "pino-http";
-import session from "express-session";
+import "express-session";
 import path from "path";
 import { fileURLToPath } from "url";
 import { createProxyMiddleware } from "http-proxy-middleware";
@@ -27,20 +27,6 @@ app.use(
       res(res) {
         return { statusCode: res.statusCode };
       },
-    },
-  })
-);
-
-// ── Session ───────────────────────────────────────────────────────────────
-app.use(
-  session({
-    secret: process.env.SESSION_SECRET ?? "interhairlook-secret-2024",
-    resave: false,
-    saveUninitialized: false,
-    cookie: {
-      httpOnly: true,
-      secure: isProduction,
-      maxAge: 7 * 24 * 60 * 60 * 1000,
     },
   })
 );
@@ -81,7 +67,6 @@ app.use(
     target: phpApiUrl,
     changeOrigin: true,
     pathRewrite: (path) => `/api${path}`,
-    logger: console,
   })
 );
 
@@ -93,7 +78,6 @@ app.use(
     target: phpApiUrl,
     changeOrigin: true,
     pathRewrite: (path) => `/uploads${path}`,
-    logger: console,
   })
 );
 
@@ -105,7 +89,28 @@ app.use(express.urlencoded({ extended: true }));
 
 // ── Frontend React (static files) ─────────────────────────────────────────
 const publicDir = path.resolve(__dirname, "..", "public");
-app.use(express.static(publicDir));
+app.use(
+  express.static(publicDir, {
+    etag: true,
+    setHeaders: (res, filePath) => {
+      if (filePath.endsWith(".html")) {
+        res.setHeader("Cache-Control", "no-cache");
+        return;
+      }
+
+      const hasFingerprint = /\.[a-f0-9]{8,}\./i.test(path.basename(filePath));
+      if (hasFingerprint) {
+        res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+        return;
+      }
+
+      res.setHeader(
+        "Cache-Control",
+        isProduction ? "public, max-age=3600, stale-while-revalidate=86400" : "no-cache",
+      );
+    },
+  })
+);
 
 // SPA fallback — all unmatched routes return index.html
 app.get("/*splat", (_req, res) => {

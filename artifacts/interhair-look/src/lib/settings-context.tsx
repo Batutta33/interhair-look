@@ -71,6 +71,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const base = typeof window !== 'undefined'
     ? (import.meta.env.BASE_URL?.replace(/\/$/, '') ?? '')
     : '';
+  const toAssetUrl = (path: string) => (path.startsWith('http') ? path : `${base}${path}`);
 
   // Apply SEO meta tags dynamically
   useEffect(() => {
@@ -88,7 +89,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     if (!isLoaded) return;
     const faviconPath = settings['site.favicon_url'];
     if (!faviconPath) return;
-    const href = `${base}${faviconPath.split('?')[0]}?v=${Date.now()}`;
+    const href = toAssetUrl(faviconPath);
     const selectors = [
       'link[rel="icon"]',
       'link[rel="shortcut icon"]',

@@ -4,32 +4,33 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { SettingsProvider, useSettings } from "@/lib/settings-context";
-import NotFound from "@/pages/not-found";
-import LoginPage from "@/pages/login";
-import MaintenancePage from "@/pages/maintenance";
-import DevModePage from "@/pages/devmode";
-import { useEffect } from "react";
-import DashboardPage from "@/pages/admin/dashboard";
-import ProductsPage from "@/pages/admin/products";
-import OrdersPage from "@/pages/admin/orders";
-import UsersPage from "@/pages/admin/users";
-import AuditPage from "@/pages/admin/audit";
-import VideosAdminPage from "@/pages/admin/videos";
-import CategoriesAdminPage from "@/pages/admin/categories";
-import StripeAdminPage from "@/pages/admin/stripe";
-import AdminSettingsPage from "@/pages/admin/settings";
-import AdminMessagesPage from "@/pages/admin/messages";
-import AdminErrorsPage from "@/pages/admin/errors";
-import AdminHomepagePage from "@/pages/admin/homepage";
-import AdminProfilePage from "@/pages/admin/profile";
-import CheckoutSuccessPage from "@/pages/checkout-success";
-import CheckoutCancelPage from "@/pages/checkout-cancel";
-import HomePage from "@/pages/store/home";
-import CatalogPage from "@/pages/store/catalog";
-import ProductDetailPage from "@/pages/store/product-detail";
-import AboutPage from "@/pages/store/about";
-import ContactPage from "@/pages/store/contact";
-import VideosPage from "@/pages/store/videos";
+import { lazy, Suspense, useEffect } from "react";
+
+const NotFound = lazy(() => import("@/pages/not-found"));
+const LoginPage = lazy(() => import("@/pages/login"));
+const MaintenancePage = lazy(() => import("@/pages/maintenance"));
+const DevModePage = lazy(() => import("@/pages/devmode"));
+const DashboardPage = lazy(() => import("@/pages/admin/dashboard"));
+const ProductsPage = lazy(() => import("@/pages/admin/products"));
+const OrdersPage = lazy(() => import("@/pages/admin/orders"));
+const UsersPage = lazy(() => import("@/pages/admin/users"));
+const AuditPage = lazy(() => import("@/pages/admin/audit"));
+const VideosAdminPage = lazy(() => import("@/pages/admin/videos"));
+const CategoriesAdminPage = lazy(() => import("@/pages/admin/categories"));
+const StripeAdminPage = lazy(() => import("@/pages/admin/stripe"));
+const AdminSettingsPage = lazy(() => import("@/pages/admin/settings"));
+const AdminMessagesPage = lazy(() => import("@/pages/admin/messages"));
+const AdminErrorsPage = lazy(() => import("@/pages/admin/errors"));
+const AdminHomepagePage = lazy(() => import("@/pages/admin/homepage"));
+const AdminProfilePage = lazy(() => import("@/pages/admin/profile"));
+const CheckoutSuccessPage = lazy(() => import("@/pages/checkout-success"));
+const CheckoutCancelPage = lazy(() => import("@/pages/checkout-cancel"));
+const HomePage = lazy(() => import("@/pages/store/home"));
+const CatalogPage = lazy(() => import("@/pages/store/catalog"));
+const ProductDetailPage = lazy(() => import("@/pages/store/product-detail"));
+const AboutPage = lazy(() => import("@/pages/store/about"));
+const ContactPage = lazy(() => import("@/pages/store/contact"));
+const VideosPage = lazy(() => import("@/pages/store/videos"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -42,6 +43,14 @@ const queryClient = new QueryClient({
 
 /** Roles allowed to access the admin panel. "viewer" is intentionally excluded. */
 const ADMIN_ROLES = ['super_admin', 'admin', 'manager', 'operator'];
+
+function RouteLoader() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+    </div>
+  );
+}
 
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
   const { user, isLoading } = useAuth();
@@ -114,37 +123,39 @@ function MaintenanceGuard({ children }: { children: React.ReactNode }) {
 function Router() {
   return (
     <MaintenanceGuard>
-    <Switch>
-      {/* Public store */}
-      <Route path="/" component={HomePage} />
-      <Route path="/produtos" component={CatalogPage} />
-      <Route path="/produtos/:id" component={(props) => <ProductDetailPage params={props.params as { id: string }} />} />
-      <Route path="/sobre" component={AboutPage} />
-      <Route path="/contato" component={ContactPage} />
-      <Route path="/videos" component={VideosPage} />
+      <Suspense fallback={<RouteLoader />}>
+        <Switch>
+          {/* Public store */}
+          <Route path="/" component={HomePage} />
+          <Route path="/produtos" component={CatalogPage} />
+          <Route path="/produtos/:id" component={(props) => <ProductDetailPage params={props.params as { id: string }} />} />
+          <Route path="/sobre" component={AboutPage} />
+          <Route path="/contato" component={ContactPage} />
+          <Route path="/videos" component={VideosPage} />
 
-      {/* Auth */}
-      <Route path="/login" component={LoginPage} />
+          {/* Auth */}
+          <Route path="/login" component={LoginPage} />
 
-      {/* Admin (protected) */}
-      <Route path="/admin" component={() => <ProtectedRoute component={DashboardPage} />} />
-      <Route path="/admin/products" component={() => <ProtectedRoute component={ProductsPage} />} />
-      <Route path="/admin/orders" component={() => <ProtectedRoute component={OrdersPage} />} />
-      <Route path="/admin/users"   component={() => <ProtectedRoute component={UsersPage} />} />
-      <Route path="/admin/audit"   component={() => <ProtectedRoute component={AuditPage} />} />
-      <Route path="/admin/videos"      component={() => <ProtectedRoute component={VideosAdminPage} />} />
-      <Route path="/admin/categories"  component={() => <ProtectedRoute component={CategoriesAdminPage} />} />
-      <Route path="/admin/stripe"      component={() => <ProtectedRoute component={StripeAdminPage} />} />
-      <Route path="/admin/settings"   component={() => <ProtectedRoute component={AdminSettingsPage} />} />
-      <Route path="/admin/messages"   component={() => <ProtectedRoute component={AdminMessagesPage} />} />
-      <Route path="/admin/errors"     component={() => <ProtectedRoute component={AdminErrorsPage} />} />
-      <Route path="/admin/homepage"   component={() => <ProtectedRoute component={AdminHomepagePage} />} />
-      <Route path="/admin/profile"    component={() => <ProtectedRoute component={AdminProfilePage} />} />
-      <Route path="/pagamento/sucesso"  component={CheckoutSuccessPage} />
-      <Route path="/pagamento/cancelado" component={CheckoutCancelPage} />
+          {/* Admin (protected) */}
+          <Route path="/admin" component={() => <ProtectedRoute component={DashboardPage} />} />
+          <Route path="/admin/products" component={() => <ProtectedRoute component={ProductsPage} />} />
+          <Route path="/admin/orders" component={() => <ProtectedRoute component={OrdersPage} />} />
+          <Route path="/admin/users" component={() => <ProtectedRoute component={UsersPage} />} />
+          <Route path="/admin/audit" component={() => <ProtectedRoute component={AuditPage} />} />
+          <Route path="/admin/videos" component={() => <ProtectedRoute component={VideosAdminPage} />} />
+          <Route path="/admin/categories" component={() => <ProtectedRoute component={CategoriesAdminPage} />} />
+          <Route path="/admin/stripe" component={() => <ProtectedRoute component={StripeAdminPage} />} />
+          <Route path="/admin/settings" component={() => <ProtectedRoute component={AdminSettingsPage} />} />
+          <Route path="/admin/messages" component={() => <ProtectedRoute component={AdminMessagesPage} />} />
+          <Route path="/admin/errors" component={() => <ProtectedRoute component={AdminErrorsPage} />} />
+          <Route path="/admin/homepage" component={() => <ProtectedRoute component={AdminHomepagePage} />} />
+          <Route path="/admin/profile" component={() => <ProtectedRoute component={AdminProfilePage} />} />
+          <Route path="/pagamento/sucesso" component={CheckoutSuccessPage} />
+          <Route path="/pagamento/cancelado" component={CheckoutCancelPage} />
 
-      <Route component={NotFound} />
-    </Switch>
+          <Route component={NotFound} />
+        </Switch>
+      </Suspense>
     </MaintenanceGuard>
   );
 }

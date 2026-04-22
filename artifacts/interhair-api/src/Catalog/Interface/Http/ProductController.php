@@ -23,6 +23,9 @@ use InvalidArgumentException;
 
 final class ProductController
 {
+    private const LIST_CACHE_CONTROL = 'public, max-age=60, stale-while-revalidate=300';
+    private const ITEM_CACHE_CONTROL = 'public, max-age=120, stale-while-revalidate=600';
+
     public function __construct(
         private readonly CreateProductAppService    $createService,
         private readonly ListProductsAppService     $listService,
@@ -41,7 +44,12 @@ final class ProductController
         try {
             $result = $this->listService->execute($category, $onlyActive, $limit, $offset);
 
-            return JsonResponse::ok($result);
+            $response = JsonResponse::ok($result);
+            if ($onlyActive) {
+                $response = $response->withHeader('Cache-Control', self::LIST_CACHE_CONTROL);
+            }
+
+            return $response;
         } catch (InvalidArgumentException $e) {
             return JsonResponse::badRequest(['message' => $e->getMessage()]);
         }
@@ -56,7 +64,8 @@ final class ProductController
                 return JsonResponse::notFound(['message' => "Produto '{$id}' não encontrado."]);
             }
 
-            return JsonResponse::ok(ProductOutput::fromAggregate($product));
+            return JsonResponse::ok(ProductOutput::fromAggregate($product))
+                ->withHeader('Cache-Control', self::ITEM_CACHE_CONTROL);
         } catch (InvalidArgumentException $e) {
             return JsonResponse::badRequest(['message' => $e->getMessage()]);
         }
@@ -70,7 +79,8 @@ final class ProductController
             return JsonResponse::notFound(['message' => "Produto '{$slug}' não encontrado."]);
         }
 
-        return JsonResponse::ok(ProductOutput::fromAggregate($product));
+        return JsonResponse::ok(ProductOutput::fromAggregate($product))
+            ->withHeader('Cache-Control', self::ITEM_CACHE_CONTROL);
     }
 
     public function store(Request $request): JsonResponse

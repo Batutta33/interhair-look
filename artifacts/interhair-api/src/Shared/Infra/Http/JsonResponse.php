@@ -8,7 +8,8 @@ final class JsonResponse
 {
     private function __construct(
         private readonly mixed $data,
-        private readonly int   $statusCode
+        private readonly int   $statusCode,
+        private readonly array $headers = [],
     ) {}
 
     public static function ok(mixed $data): self        { return new self($data, 200); }
@@ -24,11 +25,27 @@ final class JsonResponse
     public static function serverError(array $error): self    { return new self($error, 500); }
     public static function error(array $error): self          { return new self($error, 500); }
 
+    public function withHeader(string $name, string $value): self
+    {
+        $headers = $this->headers;
+        $headers[$name] = $value;
+
+        return new self($this->data, $this->statusCode, $headers);
+    }
+
+    public function withHeaders(array $headers): self
+    {
+        return new self($this->data, $this->statusCode, array_merge($this->headers, $headers));
+    }
+
     public function send(): void
     {
         http_response_code($this->statusCode);
         header('Content-Type: application/json; charset=utf-8');
         header('X-Content-Type-Options: nosniff');
+        foreach ($this->headers as $name => $value) {
+            header($name . ': ' . $value);
+        }
 
         if ($this->statusCode !== 204 && $this->data !== null) {
             echo json_encode($this->toArray(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

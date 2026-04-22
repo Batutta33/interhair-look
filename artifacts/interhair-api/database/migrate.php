@@ -89,6 +89,10 @@ CREATE TABLE IF NOT EXISTS products (
 CREATE INDEX IF NOT EXISTS idx_products_category ON products(category);
 CREATE INDEX IF NOT EXISTS idx_products_status   ON products(status);
 CREATE INDEX IF NOT EXISTS idx_products_stock    ON products(stock);
+CREATE INDEX IF NOT EXISTS idx_products_status_created_at
+    ON products(status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_products_status_category_created_at
+    ON products(status, category, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS orders (
     id                    SERIAL       PRIMARY KEY,
@@ -109,6 +113,10 @@ CREATE TABLE IF NOT EXISTS orders (
 CREATE INDEX IF NOT EXISTS idx_orders_status                ON orders(status);
 CREATE INDEX IF NOT EXISTS idx_orders_customer_email        ON orders(customer_email);
 CREATE INDEX IF NOT EXISTS idx_orders_created_at            ON orders(created_at);
+CREATE INDEX IF NOT EXISTS idx_orders_status_created_at
+    ON orders(status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_orders_customer_email_created_at
+    ON orders(customer_email, created_at DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_stripe_session ON orders(stripe_session_id) WHERE stripe_session_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_stripe_pi      ON orders(stripe_payment_intent) WHERE stripe_payment_intent IS NOT NULL;
 
@@ -156,6 +164,8 @@ CREATE TABLE IF NOT EXISTS store_videos (
 
 CREATE INDEX IF NOT EXISTS idx_store_videos_status     ON store_videos(status);
 CREATE INDEX IF NOT EXISTS idx_store_videos_sort_order ON store_videos(sort_order);
+CREATE INDEX IF NOT EXISTS idx_store_videos_status_sort_created_at
+    ON store_videos(status, sort_order, created_at ASC);
 ALTER TABLE store_videos ADD COLUMN IF NOT EXISTS access_level VARCHAR(20) NOT NULL DEFAULT 'free';
 
 CREATE TABLE IF NOT EXISTS store_categories (
@@ -190,6 +200,8 @@ CREATE TABLE IF NOT EXISTS contact_messages (
 
 CREATE INDEX IF NOT EXISTS idx_contact_messages_status     ON contact_messages(status);
 CREATE INDEX IF NOT EXISTS idx_contact_messages_created_at ON contact_messages(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_contact_messages_ip_created_at
+    ON contact_messages(ip_address, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS contact_replies (
     id          SERIAL       PRIMARY KEY,
@@ -260,6 +272,8 @@ CREATE TABLE IF NOT EXISTS home_banners (
 );
 
 CREATE INDEX IF NOT EXISTS idx_home_banners_sort ON home_banners(sort_order);
+CREATE INDEX IF NOT EXISTS idx_home_banners_active_sort_created_at
+    ON home_banners(active, sort_order, created_at ASC);
 
 SQL;
 

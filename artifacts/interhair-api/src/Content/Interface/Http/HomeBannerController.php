@@ -10,6 +10,8 @@ use PDO;
 
 final class HomeBannerController
 {
+    private const PUBLIC_CACHE_CONTROL = 'public, max-age=120, stale-while-revalidate=600';
+
     public function __construct(private readonly PDO $pdo) {}
 
     /* ── Public: list active banners ──────────────────────────────────────── */
@@ -20,7 +22,8 @@ final class HomeBannerController
             ->query("SELECT * FROM home_banners WHERE active = true ORDER BY sort_order ASC, created_at ASC")
             ->fetchAll(PDO::FETCH_ASSOC);
 
-        return JsonResponse::ok(['data' => array_map([$this, 'format'], $rows)]);
+        return JsonResponse::ok(['data' => array_map([$this, 'format'], $rows)])
+            ->withHeader('Cache-Control', self::PUBLIC_CACHE_CONTROL);
     }
 
     /* ── Admin: list all banners ──────────────────────────────────────────── */

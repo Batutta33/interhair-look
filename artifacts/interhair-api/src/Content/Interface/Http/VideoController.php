@@ -19,6 +19,8 @@ use DomainException;
 
 final class VideoController
 {
+    private const PUBLIC_CACHE_CONTROL = 'public, max-age=120, stale-while-revalidate=600';
+
     public function __construct(
         private readonly CreateVideoAppService     $createAppService,
         private readonly UpdateVideoAppService     $updateAppService,
@@ -41,18 +43,14 @@ final class VideoController
             $authorized = in_array(Permission::VIDEOS_EXCLUSIVE, $perms, true);
         }
 
-        $videos = $this->listAppService->execute(onlyActive: true);
-
-        // Re-map through the public DTO factory (videos are already Video aggregates
-        // from ListVideosAppService, but it returns VideoOutput[]; we need direct access)
-        // So we fetch raw aggregates instead:
-        $aggregates = $this->repository->findAll(onlyActive: true);
-        $output     = array_values(array_map(
+        $videos = $this->repository->findAll(onlyActive: true);
+        $output = array_values(array_map(
             fn ($v) => VideoOutput::fromAggregatePublic($v, $authorized),
-            $aggregates
+            $videos
         ));
 
-        return JsonResponse::ok($output);
+        return JsonResponse::ok($output)
+            ->withHeader('Cache-Control', self::PUBLIC_CACHE_CONTROL);
     }
 
     /**

@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Truck, RefreshCw, ShieldCheck, ImageOff, AlertCircle } from "lucide-react";
 import StoreLayout from "@/components/store-layout";
-import { getPublicProduct } from "@/lib/api";
+import { getPublicProduct, resolveImgUrl } from "@/lib/api";
 
 const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") ?? "";
 const pub = (path: string) => `${BASE}${path}`;
@@ -55,9 +55,12 @@ export default function ProductDetailPage({ params }: Props) {
     ? Math.round((1 - product.price / product.originalPrice!) * 100)
     : 0;
 
-  const images: string[] = (product.images ?? []).map((img: string) =>
-    img.startsWith("http") ? img : pub(`/${img}`)
-  );
+  const images: string[] = (product.images ?? []).map((img: string) => {
+    if (img.startsWith("http") || img.startsWith("static:") || img.startsWith("/uploads/")) {
+      return resolveImgUrl(img);
+    }
+    return pub(`/${img.replace(/^\/+/, "")}`);
+  });
 
   const guarantees = [
     { icon: <Truck size={20} />, label: "Frete Grátis" },
@@ -90,6 +93,9 @@ export default function ProductDetailPage({ params }: Props) {
                   src={images[activeImg]}
                   alt={product.name}
                   className="w-full h-full object-cover"
+                  loading="eager"
+                  decoding="async"
+                  fetchPriority="high"
                   onError={e => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
                 />
               ) : (
@@ -119,7 +125,13 @@ export default function ProductDetailPage({ params }: Props) {
                         : "border-gray-200 opacity-60 hover:opacity-100"
                     }`}
                   >
-                    <img src={img} alt={`${product.name} ${i + 1}`} className="w-full h-full object-cover" />
+                    <img
+                      src={img}
+                      alt={`${product.name} ${i + 1}`}
+                      className="w-full h-full object-cover"
+                      loading="lazy"
+                      decoding="async"
+                    />
                   </button>
                 ))}
               </div>

@@ -7,6 +7,14 @@ import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 
+type CheckoutItemInput = {
+  productId: number;
+  productName: string;
+  productImage: string;
+  price: number;
+  quantity: number;
+};
+
 function mapOrder(o: typeof ordersTable.$inferSelect) {
   return {
     id: o.id,
@@ -34,8 +42,9 @@ router.post("/checkout/session", async (req, res): Promise<void> => {
   }
 
   const { customerName, customerEmail, customerPhone, customerAddress, items, notes } = parsed.data;
+  const checkoutItems = items as CheckoutItemInput[];
 
-  const subtotal = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
+  const subtotal = checkoutItems.reduce((acc, item) => acc + item.price * item.quantity, 0);
   const total = subtotal;
 
   let stripe: Awaited<ReturnType<typeof getUncachableStripeClient>> | null = null;
@@ -46,7 +55,7 @@ router.post("/checkout/session", async (req, res): Promise<void> => {
     stripe = await getUncachableStripeClient();
 
     const lineItems = await Promise.all(
-      items.map(async (item) => {
+      checkoutItems.map(async (item) => {
         const [product] = await db
           .select()
           .from(productsTable)
@@ -79,7 +88,7 @@ router.post("/checkout/session", async (req, res): Promise<void> => {
         customerEmail,
         customerPhone: customerPhone ?? null,
         customerAddress: customerAddress ?? null,
-        items: items as any,
+        items: checkoutItems as any,
         subtotal: String(subtotal),
         total: String(total),
         status: "pendente",
@@ -123,7 +132,7 @@ router.post("/checkout/session", async (req, res): Promise<void> => {
       customerEmail,
       customerPhone: customerPhone ?? null,
       customerAddress: customerAddress ?? null,
-      items: items as any,
+      items: checkoutItems as any,
       subtotal: String(subtotal),
       total: String(total),
       status: "pendente",

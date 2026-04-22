@@ -303,7 +303,7 @@ export default function AdminErrorsPage() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [page, setPage]         = useState(1);
   const [showClear, setShowClear] = useState(false);
-  const searchTimer = useRef<ReturnType<typeof setTimeout>>();
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const { toast } = useToast();
 
   // Debounce search

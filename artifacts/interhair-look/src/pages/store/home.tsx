@@ -3,7 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, useEffect, useCallback } from "react";
 import StoreLayout from "@/components/store-layout";
 import { Gem, Sparkles } from "lucide-react";
-import { listPublicProducts, listPublicVideos, settingsApi, bannersApi, resolveImgUrl, type Product, type Video, type HomeBanner, type SiteSettings } from "@/lib/api";
+import { listPublicProducts, listPublicVideos, bannersApi, resolveImgUrl, type Product, type Video, type HomeBanner } from "@/lib/api";
+import { useSettings } from "@/lib/settings-context";
 
 const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") ?? "";
 const pub = (path: string) => `${BASE}${path}`;
@@ -11,8 +12,11 @@ const pub = (path: string) => `${BASE}${path}`;
 /* ─── Product Card ─────────────────────────────────────────────── */
 
 function ProductCard({ product }: { product: Product }) {
-  const img = product.images?.[0]
-    ? (product.images[0].startsWith("http") ? product.images[0] : pub(`/${product.images[0]}`))
+  const rawImage = product.images?.[0] ?? "";
+  const img = rawImage
+    ? (rawImage.startsWith("http") || rawImage.startsWith("static:") || rawImage.startsWith("/uploads/")
+      ? resolveImgUrl(rawImage)
+      : pub(`/${rawImage.replace(/^\/+/, "")}`))
     : null;
 
   return (
@@ -24,6 +28,8 @@ function ProductCard({ product }: { product: Product }) {
               src={img}
               alt={product.name}
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+              loading="lazy"
+              decoding="async"
               onError={e => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
             />
           ) : (
@@ -146,33 +152,30 @@ function BannerCarousel({ banners }: { banners: HomeBanner[] }) {
 
   return (
     <section className="relative overflow-hidden" style={{ height: "min(520px, 72vw)" }}>
-      {/* Background images (all pre-loaded, only current visible) */}
-      {list.map((ban, i) => (
-        <div
-          key={ban.id}
-          className="absolute inset-0 transition-opacity duration-700"
-          style={{ opacity: i === current && !isTransitioning ? 1 : 0 }}
-        >
-          {resolveImgUrl(ban.imgUrl) ? (
-            <img
-              src={resolveImgUrl(ban.imgUrl)}
-              alt={ban.title}
-              className="w-full h-full object-cover"
-              onError={e => {
-                (e.currentTarget as HTMLImageElement).style.display = "none";
-                (e.currentTarget.parentElement as HTMLDivElement).style.background = "linear-gradient(135deg,#1a3a2a,#0d2218)";
-              }}
-            />
-          ) : (
-            <div className="w-full h-full" style={{ background: "linear-gradient(135deg,#1a3a2a,#0d2218)" }} />
-          )}
-          <div className="absolute inset-0" style={{
-            background: ban.align === "right"
-              ? "linear-gradient(to left, rgba(10,30,20,0.85) 0%, rgba(10,30,20,0.5) 55%, transparent 100%)"
-              : "linear-gradient(to right, rgba(10,30,20,0.88) 0%, rgba(10,30,20,0.55) 55%, transparent 100%)"
-          }} />
-        </div>
-      ))}
+      {/* Background image (render only active slide to avoid downloading all banners at once) */}
+      <div className="absolute inset-0 transition-opacity duration-700" style={{ opacity: isTransitioning ? 0 : 1 }}>
+        {resolveImgUrl(b.imgUrl) ? (
+          <img
+            src={resolveImgUrl(b.imgUrl)}
+            alt={b.title}
+            className="w-full h-full object-cover"
+            loading="eager"
+            decoding="async"
+            fetchPriority="high"
+            onError={e => {
+              (e.currentTarget as HTMLImageElement).style.display = "none";
+              (e.currentTarget.parentElement as HTMLDivElement).style.background = "linear-gradient(135deg,#1a3a2a,#0d2218)";
+            }}
+          />
+        ) : (
+          <div className="w-full h-full" style={{ background: "linear-gradient(135deg,#1a3a2a,#0d2218)" }} />
+        )}
+        <div className="absolute inset-0" style={{
+          background: b.align === "right"
+            ? "linear-gradient(to left, rgba(10,30,20,0.85) 0%, rgba(10,30,20,0.5) 55%, transparent 100%)"
+            : "linear-gradient(to right, rgba(10,30,20,0.88) 0%, rgba(10,30,20,0.55) 55%, transparent 100%)"
+        }} />
+      </div>
 
       {/* Content */}
       <div className="relative h-full max-w-6xl mx-auto px-6 flex items-center">
@@ -301,6 +304,8 @@ const HERO_DEFAULTS = {
 };
 
 export default function HomePage() {
+  const { settings } = useSettings();
+
   const { data: products, isLoading } = useQuery({
     queryKey: ["public-products"],
     queryFn: () => listPublicProducts({ limit: 6 }),
@@ -309,12 +314,6 @@ export default function HomePage() {
   const { data: videos = [] } = useQuery<Video[]>({
     queryKey: ["public-videos"],
     queryFn: listPublicVideos,
-  });
-
-  const { data: settings } = useQuery<SiteSettings>({
-    queryKey: ["site-settings"],
-    queryFn:  () => settingsApi.get(),
-    staleTime: 60_000,
   });
 
   const { data: apiBanners = [] } = useQuery<HomeBanner[]>({
@@ -409,6 +408,9 @@ export default function HomePage() {
                 src={heroImg}
                 alt="Homem com prótese capilar natural e moderna"
                 className="w-full h-full object-cover object-top"
+                loading="eager"
+                decoding="async"
+                fetchPriority="high"
                 onError={e => {
                   (e.currentTarget as HTMLImageElement).style.display = "none";
                 }}
@@ -522,6 +524,8 @@ export default function HomePage() {
                       src={v.thumbUrl}
                       alt={v.title}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      loading="lazy"
+                      decoding="async"
                       onError={e => { (e.currentTarget as HTMLImageElement).src = "https://placehold.co/480x270?text=Vídeo"; }}
                     />
                     <div className="absolute inset-0 bg-black/30 flex items-center justify-center group-hover:bg-black/40 transition-colors">

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import StoreLayout from "@/components/store-layout";
-import { listPublicProducts, type Product } from "@/lib/api";
+import { listPublicProducts, resolveImgUrl, type Product } from "@/lib/api";
 
 const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") ?? "";
 const pub = (path: string) => `${BASE}${path}`;
@@ -18,8 +18,11 @@ const CATEGORIES = [
 ];
 
 function ProductCard({ product }: { product: Product }) {
-  const img = product.images?.[0]
-    ? (product.images[0].startsWith("http") ? product.images[0] : pub(`/${product.images[0]}`))
+  const rawImage = product.images?.[0] ?? "";
+  const img = rawImage
+    ? (rawImage.startsWith("http") || rawImage.startsWith("static:") || rawImage.startsWith("/uploads/")
+      ? resolveImgUrl(rawImage)
+      : pub(`/${rawImage.replace(/^\/+/, "")}`))
     : null;
 
   return (
@@ -31,6 +34,8 @@ function ProductCard({ product }: { product: Product }) {
               src={img}
               alt={product.name}
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+              loading="lazy"
+              decoding="async"
               onError={e => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
             />
           ) : (

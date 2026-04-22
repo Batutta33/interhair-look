@@ -29,7 +29,7 @@ if (str_starts_with($urlPath, '/uploads/')) {
             default       => 'application/octet-stream',
         };
         header('Content-Type: ' . $mime);
-        header('Cache-Control: public, max-age=3600');
+        header('Cache-Control: public, max-age=31536000, immutable');
         header('Access-Control-Allow-Origin: *');
         readfile($file);
         exit;

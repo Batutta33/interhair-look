@@ -22,6 +22,8 @@ use InvalidArgumentException;
 
 final class CategoryController
 {
+    private const PUBLIC_CACHE_CONTROL = 'public, max-age=300, stale-while-revalidate=900';
+
     public function __construct(
         private readonly CreateCategoryAppService    $createService,
         private readonly UpdateCategoryAppService    $updateService,
@@ -35,7 +37,8 @@ final class CategoryController
     {
         $result = $this->listService->execute(onlyActive: true);
 
-        return JsonResponse::ok($result);
+        return JsonResponse::ok($result)
+            ->withHeader('Cache-Control', self::PUBLIC_CACHE_CONTROL);
     }
 
     /** GET /api/admin/categories — admin */

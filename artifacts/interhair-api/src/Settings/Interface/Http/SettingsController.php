@@ -10,6 +10,8 @@ use PDO;
 
 final class SettingsController
 {
+    private const PUBLIC_CACHE_CONTROL = 'public, max-age=60, stale-while-revalidate=300';
+
     private const ALLOWED_KEYS = [
         'company.name', 'company.email', 'company.phone', 'company.address', 'company.hours',
         'contact.whatsapp', 'contact.whatsapp_message',
@@ -48,7 +50,8 @@ final class SettingsController
             ->query('SELECT key, value FROM site_settings ORDER BY key')
             ->fetchAll(PDO::FETCH_KEY_PAIR);
 
-        return JsonResponse::ok($rows);
+        return JsonResponse::ok($rows)
+            ->withHeader('Cache-Control', self::PUBLIC_CACHE_CONTROL);
     }
 
     /** PATCH /api/settings — admin, requires settings:manage */

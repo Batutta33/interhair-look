@@ -124,7 +124,11 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
 
   const waNumber  = settings['contact.whatsapp'] || '5511999999999';
   const waMessage = encodeURIComponent(settings['contact.whatsapp_message'] || 'Olá! Gostaria de saber mais sobre as próteses capilares Interhair Look.');
-  const logoUrl   = settings['site.logo_url'] ? `${import.meta.env.BASE_URL?.replace(/\/$/, '')}${settings['site.logo_url'].split('?')[0]}?v=${Date.now()}` : null;
+  const basePath  = import.meta.env.BASE_URL?.replace(/\/$/, '') ?? '';
+  const logoPath  = settings['site.logo_url'] || '';
+  const logoUrl   = logoPath
+    ? (logoPath.startsWith('http') ? logoPath : `${basePath}${logoPath}`)
+    : null;
   const siteName  = settings['company.name'] || 'Interhair Look';
 
   return (
@@ -139,6 +143,11 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
                 src={logoUrl}
                 alt={siteName}
                 className="h-14 w-14 object-contain drop-shadow-md"
+                width={56}
+                height={56}
+                loading="eager"
+                decoding="async"
+                fetchPriority="high"
               />
             ) : (
               <>
@@ -237,7 +246,15 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
           <div>
             <div className="mb-3">
               {logoUrl ? (
-                <img src={logoUrl} alt={siteName} className="h-16 w-16 object-contain" />
+                <img
+                  src={logoUrl}
+                  alt={siteName}
+                  className="h-16 w-16 object-contain"
+                  width={64}
+                  height={64}
+                  loading="lazy"
+                  decoding="async"
+                />
               ) : (
                 <span className="font-bold text-base" style={{ color: "#c9a227" }}>{siteName}</span>
               )}

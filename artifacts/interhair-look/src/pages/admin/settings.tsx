@@ -73,9 +73,11 @@ function UploadCard({
   const base     = import.meta.env.BASE_URL?.replace(/\/$/, '') ?? '';
   const apiProxy = `${base}/api-proxy`;
 
-  // Strip query-string for display, add fresh cache-buster for rendering
-  const imgPath = currentUrl ? currentUrl.split('?')[0] : null;
-  const imgSrc  = preview ?? (imgPath ? `${base}${imgPath}?v=${Date.now()}` : null);
+  const imgSrc = preview ?? (
+    currentUrl
+      ? (currentUrl.startsWith('http') ? currentUrl : `${base}${currentUrl}`)
+      : null
+  );
 
   const handleFile = async (file: File) => {
     setUploading(true);

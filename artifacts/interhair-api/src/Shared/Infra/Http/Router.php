@@ -10,8 +10,9 @@ use function FastRoute\simpleDispatcher;
 
 final class Router
 {
-    private array $routes       = [];
-    private array $middleware   = [];
+    private array $routes     = [];
+    private array $middleware = [];
+    private ?Dispatcher $dispatcher = null;
 
     public function addMiddleware(object $middleware): void
     {
@@ -21,38 +22,36 @@ final class Router
     public function get(string $path, callable $handler): void
     {
         $this->routes[] = ['GET', $path, $handler];
+        $this->dispatcher = null;
     }
 
     public function post(string $path, callable $handler): void
     {
         $this->routes[] = ['POST', $path, $handler];
+        $this->dispatcher = null;
     }
 
     public function put(string $path, callable $handler): void
     {
         $this->routes[] = ['PUT', $path, $handler];
+        $this->dispatcher = null;
     }
 
     public function patch(string $path, callable $handler): void
     {
         $this->routes[] = ['PATCH', $path, $handler];
+        $this->dispatcher = null;
     }
 
     public function delete(string $path, callable $handler): void
     {
         $this->routes[] = ['DELETE', $path, $handler];
+        $this->dispatcher = null;
     }
 
     public function dispatch(Request $request): JsonResponse
     {
-        $routes = $this->routes;
-
-        $dispatcher = simpleDispatcher(function (RouteCollector $r) use ($routes): void {
-            foreach ($routes as [$method, $path, $handler]) {
-                $r->addRoute($method, $path, $handler);
-            }
-        });
-
+        $dispatcher = $this->dispatcher ??= $this->buildDispatcher();
         $info = $dispatcher->dispatch($request->method(), $request->path());
 
         return match ($info[0]) {
@@ -61,6 +60,17 @@ final class Router
             Dispatcher::FOUND              => $this->runWithMiddleware($request, $info[1], $info[2]),
             default                        => JsonResponse::serverError(['message' => 'Erro interno.']),
         };
+    }
+
+    private function buildDispatcher(): Dispatcher
+    {
+        $routes = $this->routes;
+
+        return simpleDispatcher(function (RouteCollector $r) use ($routes): void {
+            foreach ($routes as [$method, $path, $handler]) {
+                $r->addRoute($method, $path, $handler);
+            }
+        });
     }
 
     private function runWithMiddleware(Request $request, callable $handler, array $vars): JsonResponse

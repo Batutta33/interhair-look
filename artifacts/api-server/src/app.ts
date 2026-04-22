@@ -16,6 +16,28 @@ const app: Express = express();
 const isProduction = process.env.NODE_ENV === "production";
 const phpApiUrl = process.env.PHP_API_URL ?? "http://127.0.0.1:8000";
 
+type CachedApiPayload = {
+  body: Buffer;
+  contentType: string | null;
+  status: number;
+  expiresAt: number;
+};
+
+const publicApiCache = new Map<string, CachedApiPayload>();
+
+function getPublicApiTtlMs(pathname: string): number | null {
+  if (pathname === "/settings") return 60_000;
+  if (pathname === "/home/banners") return 60_000;
+  if (pathname.startsWith("/categories")) return 60_000;
+  if (pathname.startsWith("/videos")) return 60_000;
+  if (pathname.startsWith("/products")) return 60_000;
+  return null;
+}
+
+function getPublicApiCacheControl(): string {
+  return "public, max-age=60, s-maxage=60, stale-while-revalidate=300";
+}
+
 // ── Logging ────────────────────────────────────────────────────────────────
 app.use(
   pinoHttp({
@@ -61,6 +83,79 @@ app.post(
 // before being forwarded. ECONNRESET occurs when the body stream is exhausted.
 // Express strips "/api-proxy" prefix; pathRewrite re-adds "/api".
 // e.g. POST /api-proxy/auth/login → PHP receives POST /api/auth/login
+app.use("/api-proxy", (req, _res, next) => {
+  if (req.method !== "GET" && publicApiCache.size > 0) {
+    publicApiCache.clear();
+  }
+  next();
+});
+
+// Lightweight edge cache for public PHP API reads.
+// This keeps storefront endpoints responsive even before the PHP app is redeployed.
+app.use("/api-proxy", async (req, res, next) => {
+  if (req.method !== "GET") {
+    next();
+    return;
+  }
+
+  const pathWithQuery = req.originalUrl.replace(/^\/api-proxy/, "");
+  const pathname = pathWithQuery.split("?")[0] ?? "";
+  const ttlMs = getPublicApiTtlMs(pathname);
+  if (ttlMs === null) {
+    next();
+    return;
+  }
+
+  const cacheKey = req.originalUrl;
+  const now = Date.now();
+  const cached = publicApiCache.get(cacheKey);
+  if (cached && cached.expiresAt > now) {
+    if (cached.contentType) {
+      res.setHeader("Content-Type", cached.contentType);
+    }
+    res.setHeader("Cache-Control", getPublicApiCacheControl());
+    res.setHeader("X-Proxy-Cache", "HIT");
+    res.status(cached.status).send(cached.body);
+    return;
+  }
+
+  try {
+    const targetUrl = new URL(`/api${pathWithQuery}`, phpApiUrl).toString();
+    const upstream = await fetch(targetUrl, {
+      method: "GET",
+      headers: {
+        accept: req.headers.accept ?? "application/json",
+      },
+      signal: AbortSignal.timeout(10_000),
+    });
+
+    const body = Buffer.from(await upstream.arrayBuffer());
+    const contentType = upstream.headers.get("content-type");
+    if (contentType) {
+      res.setHeader("Content-Type", contentType);
+    }
+    res.setHeader("Cache-Control", getPublicApiCacheControl());
+    res.setHeader("X-Proxy-Cache", "MISS");
+    res.status(upstream.status).send(body);
+
+    if (upstream.ok) {
+      publicApiCache.set(cacheKey, {
+        body,
+        contentType,
+        status: upstream.status,
+        expiresAt: now + ttlMs,
+      });
+    }
+    return;
+  } catch (error) {
+    logger.warn(
+      { err: error, path: req.originalUrl },
+      "Public API cache fetch failed, falling back to proxy",
+    );
+    next();
+  }
+});
+
 app.use(
   "/api-proxy",
   createProxyMiddleware({

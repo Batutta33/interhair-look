@@ -1,5 +1,6 @@
 import app from "./app";
 import { logger } from "./lib/logger";
+import { ensurePerformanceIndexes } from "./lib/performance-bootstrap";
 
 const rawPort = process.env["PORT"];
 
@@ -39,6 +40,7 @@ async function initStripe(): Promise<void> {
 }
 
 await initStripe();
+await ensurePerformanceIndexes();
 
 app.listen(port, (err) => {
   if (err) {

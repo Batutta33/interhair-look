@@ -67,12 +67,13 @@ final class PasswordResetService
 
         $companyName = trim((string) ($settings['company.name'] ?? 'Interhair Look')) ?: 'Interhair Look';
         $resetUrl = $this->buildResetUrl($plainToken, $origin);
-        $subject = 'Recuperacao de senha - ' . $companyName;
-        $html = $this->buildEmailHtml($companyName, $user->fullName()->value(), $resetUrl);
-        $text = "Ola, {$user->fullName()->value()}.\n\n"
-            . "Recebemos uma solicitacao para redefinir sua senha em {$companyName}.\n"
-            . "Acesse este link em ate " . self::TOKEN_TTL_MINUTES . " minutos:\n{$resetUrl}\n\n"
-            . "Se voce nao solicitou essa alteracao, ignore este e-mail.";
+        $subject = 'Recuperação de senha - ' . $companyName;
+        $logoUrl = $this->buildPublicAssetUrl((string) ($settings['site.logo_url'] ?? '/logo-interhair.jpeg'), $origin);
+        $html = $this->buildEmailHtml($companyName, $user->fullName()->value(), $resetUrl, $logoUrl);
+        $text = "Olá, {$user->fullName()->value()}.\n\n"
+            . "Recebemos uma solicitação para redefinir sua senha em {$companyName}.\n"
+            . "Acesse este link em até " . self::TOKEN_TTL_MINUTES . " minutos:\n{$resetUrl}\n\n"
+            . "Se você não solicitou essa alteração, ignore este e-mail.";
 
         $result = $mailer->send(
             $user->email()->value(),
@@ -175,7 +176,7 @@ final class PasswordResetService
     {
         try {
             $rows = $this->pdo
-                ->query("SELECT key, value FROM site_settings WHERE key LIKE 'smtp.%' OR key = 'company.name'")
+                ->query("SELECT key, value FROM site_settings WHERE key LIKE 'smtp.%' OR key IN ('company.name', 'site.logo_url')")
                 ->fetchAll(PDO::FETCH_KEY_PAIR);
 
             return is_array($rows) ? $rows : [];
@@ -206,42 +207,106 @@ final class PasswordResetService
 
     private function buildResetUrl(string $token, ?string $origin): string
     {
+        $base = $this->resolveFrontendBase($origin);
+        return $base . '/reset-password?token=' . rawurlencode($token);
+    }
+
+    private function resolveFrontendBase(?string $origin): string
+    {
         $base = trim($this->frontendUrl) !== '' ? trim($this->frontendUrl) : trim((string) $origin);
         if ($base === '') {
             $base = '/';
         }
 
-        $base = rtrim($base, '/');
-
-        return $base . '/reset-password?token=' . rawurlencode($token);
+        return rtrim($base, '/');
     }
 
-    private function buildEmailHtml(string $companyName, string $fullName, string $resetUrl): string
+    private function buildPublicAssetUrl(string $path, ?string $origin): string
+    {
+        $value = trim($path);
+        if ($value === '') {
+            return '';
+        }
+
+        if (preg_match('#^https?://#i', $value)) {
+            return $value;
+        }
+
+        $base = $this->resolveFrontendBase($origin);
+        if (str_starts_with($value, 'static:/')) {
+            return $base . '/' . ltrim(substr($value, strlen('static:/')), '/');
+        }
+
+        if (str_starts_with($value, '/')) {
+            return $base . $value;
+        }
+
+        return $base . '/' . ltrim($value, '/');
+    }
+
+    private function buildEmailHtml(string $companyName, string $fullName, string $resetUrl, string $logoUrl): string
     {
         $company = htmlspecialchars($companyName, ENT_QUOTES, 'UTF-8');
         $name = htmlspecialchars($fullName, ENT_QUOTES, 'UTF-8');
         $url = htmlspecialchars($resetUrl, ENT_QUOTES, 'UTF-8');
+        $logo = htmlspecialchars($logoUrl, ENT_QUOTES, 'UTF-8');
         $ttl = self::TOKEN_TTL_MINUTES;
+        $brand = $logo !== ''
+            ? '<img src="' . $logo . '" width="92" alt="' . $company . '" style="display:block;width:92px;max-width:92px;height:auto;border:0;margin:0 auto 18px;">'
+            : '<div style="font-size:24px;font-weight:800;color:#d9b24c;margin-bottom:16px;">' . $company . '</div>';
 
         return <<<HTML
 <!DOCTYPE html>
 <html lang="pt-BR">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-<body style="margin:0;padding:0;background:#f4f4f4;font-family:Arial,sans-serif;">
-  <div style="max-width:600px;margin:24px auto;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08)">
-    <div style="background:#111;padding:28px 32px;text-align:center;">
-      <strong style="color:#d4af37;font-size:20px;">$company</strong>
-    </div>
-    <div style="padding:32px;color:#333;">
-      <p style="font-size:15px;line-height:1.6;margin:0 0 16px;">Ola, <strong>$name</strong>.</p>
-      <p style="font-size:15px;line-height:1.6;margin:0 0 24px;">Recebemos uma solicitacao para redefinir sua senha. O link abaixo expira em $ttl minutos.</p>
-      <p style="text-align:center;margin:30px 0;">
-        <a href="$url" style="display:inline-block;background:#c9a227;color:#111;text-decoration:none;font-weight:bold;padding:13px 22px;border-radius:8px;">Redefinir senha</a>
-      </p>
-      <p style="font-size:12px;line-height:1.6;color:#777;margin:24px 0 0;">Se o botao nao abrir, copie e cole este link no navegador:<br><span style="word-break:break-all;">$url</span></p>
-      <p style="font-size:12px;line-height:1.6;color:#777;margin:18px 0 0;">Se voce nao solicitou essa alteracao, ignore este e-mail.</p>
-    </div>
-  </div>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Redefinição de senha</title>
+</head>
+<body style="margin:0;padding:0;background:#f3f1ed;font-family:Arial,Helvetica,sans-serif;color:#1f2a24;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">Seu link de redefinição expira em $ttl minutos.</div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f3f1ed;margin:0;padding:28px 14px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;background:#ffffff;border:1px solid #e7dfd0;border-radius:18px;overflow:hidden;box-shadow:0 18px 50px rgba(31,42,36,.12);">
+          <tr>
+            <td style="background:#102419;padding:34px 28px 30px;text-align:center;">
+              $brand
+              <div style="display:inline-block;border:1px solid rgba(217,178,76,.42);border-radius:999px;padding:7px 13px;color:#f0d88a;font-size:12px;font-weight:700;">Acesso seguro</div>
+              <h1 style="margin:20px 0 0;color:#ffffff;font-size:26px;line-height:1.25;font-weight:800;">Redefina sua senha</h1>
+              <p style="margin:10px 0 0;color:#d7dfd7;font-size:14px;line-height:1.6;">Recebemos uma solicitação para proteger o acesso à sua conta $company.</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:34px 34px 8px;">
+              <p style="margin:0 0 16px;font-size:16px;line-height:1.7;color:#27362e;">Olá, <strong>$name</strong>.</p>
+              <p style="margin:0;font-size:15px;line-height:1.7;color:#4b5b52;">Use o botão abaixo para criar uma nova senha. Por segurança, este link expira em <strong>$ttl minutos</strong>.</p>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:26px 0 24px;background:#fbf8f0;border:1px solid #eadfbe;border-radius:14px;">
+                <tr>
+                  <td style="padding:18px 20px;">
+                    <p style="margin:0 0 5px;color:#856411;font-size:12px;font-weight:800;text-transform:uppercase;">Solicitação de segurança</p>
+                    <p style="margin:0;color:#425349;font-size:14px;line-height:1.6;">Se você não pediu a redefinição, nenhuma ação é necessária. Sua senha atual permanece ativa.</p>
+                  </td>
+                </tr>
+              </table>
+              <div style="text-align:center;margin:30px 0 28px;">
+                <a href="$url" style="display:inline-block;background:#d8ae35;color:#122016;text-decoration:none;font-size:15px;font-weight:800;padding:15px 28px;border-radius:10px;box-shadow:0 10px 22px rgba(198,153,34,.28);">Redefinir senha</a>
+              </div>
+              <p style="margin:0 0 10px;color:#6c7a72;font-size:12px;line-height:1.6;">Se o botão não abrir, copie e cole este endereço no navegador:</p>
+              <p style="margin:0;background:#f6f3ec;border:1px solid #e8deca;border-radius:10px;padding:12px;color:#57665e;font-size:12px;line-height:1.6;word-break:break-all;">$url</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:24px 34px 32px;">
+              <div style="height:1px;background:#ece5d7;margin:0 0 18px;"></div>
+              <p style="margin:0;text-align:center;color:#7b887f;font-size:12px;line-height:1.6;">E-mail automático enviado por $company. Não responda esta mensagem.</p>
+              <p style="margin:8px 0 0;text-align:center;color:#a09583;font-size:11px;line-height:1.5;">interhairlook.com.br</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
 </body>
 </html>
 HTML;

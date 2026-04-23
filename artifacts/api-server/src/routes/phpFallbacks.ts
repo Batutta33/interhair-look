@@ -48,7 +48,7 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   "smtp.username": "",
   "smtp.password": "",
   "smtp.from_name": "Interhair Look",
-  "smtp.from_email": "",
+  "smtp.from_email": "no-reply@interhairlook.com.br",
   "smtp.encryption": "tls",
   "notify.enabled": "false",
   "notify.email": "",
@@ -243,7 +243,7 @@ function getSmtpSettings(settings: Record<string, string>): SmtpSettings {
 }
 
 function isSmtpConfigured(settings: SmtpSettings): boolean {
-  return settings.host !== "" && settings.username !== "" && settings.fromEmail !== "";
+  return settings.host !== "" && settings.username !== "" && settings.password !== "" && settings.fromEmail !== "";
 }
 
 function createTransport(settings: SmtpSettings) {
@@ -261,6 +261,21 @@ function createTransport(settings: SmtpSettings) {
   });
 }
 
+function createMailEnvelope(settings: SmtpSettings, recipients: string | string[]) {
+  const to = Array.isArray(recipients) ? recipients : [recipients];
+  if (!settings.username.includes("@")) {
+    return {};
+  }
+
+  return {
+    sender: settings.username,
+    envelope: {
+      from: settings.username,
+      to,
+    },
+  };
+}
+
 function resolveFrontendUrl(req: Request): string {
   const configured = process.env.FRONTEND_URL || process.env.APP_URL || "";
   if (configured.trim() !== "") return configured.replace(/\/$/, "");
@@ -275,6 +290,18 @@ function resolveFrontendUrl(req: Request): string {
   return `${Array.isArray(proto) ? proto[0] : proto}://${Array.isArray(host) ? host[0] : host}`;
 }
 
+function resolvePublicAssetUrl(value: string, frontendUrl: string): string {
+  const trimmed = value.trim();
+  if (trimmed === "") return "";
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (trimmed.startsWith("static:/")) {
+    return `${frontendUrl}/${trimmed.slice("static:/".length).replace(/^\/+/, "")}`;
+  }
+  if (trimmed.startsWith("/")) return `${frontendUrl}${trimmed}`;
+
+  return `${frontendUrl}/${trimmed.replace(/^\/+/, "")}`;
+}
+
 function escapeHtml(value: string): string {
   return value
     .replaceAll("&", "&amp;")
@@ -284,29 +311,114 @@ function escapeHtml(value: string): string {
     .replaceAll("'", "&#039;");
 }
 
-function buildResetEmail(companyName: string, fullName: string, resetUrl: string): { html: string; text: string } {
-  const text = `Ola, ${fullName}.\n\nRecebemos uma solicitacao para redefinir sua senha em ${companyName}.\nAcesse este link em ate ${PASSWORD_RESET_TTL_MINUTES} minutos:\n${resetUrl}\n\nSe voce nao solicitou essa alteracao, ignore este e-mail.`;
+function buildResetEmail(companyName: string, fullName: string, resetUrl: string, logoUrl: string): { html: string; text: string } {
+  const text = `Olá, ${fullName}.\n\nRecebemos uma solicitação para redefinir sua senha em ${companyName}.\nAcesse este link em até ${PASSWORD_RESET_TTL_MINUTES} minutos:\n${resetUrl}\n\nSe você não solicitou essa alteração, ignore este e-mail.`;
   const safeCompanyName = escapeHtml(companyName);
   const safeFullName = escapeHtml(fullName);
   const safeResetUrl = escapeHtml(resetUrl);
+  const safeLogoUrl = escapeHtml(logoUrl);
+  const logo = safeLogoUrl
+    ? `<img src="${safeLogoUrl}" width="92" alt="${safeCompanyName}" style="display:block;width:92px;max-width:92px;height:auto;border:0;margin:0 auto 18px;">`
+    : `<div style="font-size:24px;font-weight:800;color:#d9b24c;margin-bottom:16px;">${safeCompanyName}</div>`;
 
   const html = `<!DOCTYPE html>
 <html lang="pt-BR">
-<body style="margin:0;padding:0;background:#f4f4f4;font-family:Arial,sans-serif;">
-  <div style="max-width:600px;margin:24px auto;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08)">
-    <div style="background:#111;padding:28px 32px;text-align:center;">
-      <strong style="color:#d4af37;font-size:20px;">${safeCompanyName}</strong>
-    </div>
-    <div style="padding:32px;color:#333;">
-      <p style="font-size:15px;line-height:1.6;margin:0 0 16px;">Ola, <strong>${safeFullName}</strong>.</p>
-      <p style="font-size:15px;line-height:1.6;margin:0 0 24px;">Recebemos uma solicitacao para redefinir sua senha. O link abaixo expira em ${PASSWORD_RESET_TTL_MINUTES} minutos.</p>
-      <p style="text-align:center;margin:30px 0;">
-        <a href="${safeResetUrl}" style="display:inline-block;background:#c9a227;color:#111;text-decoration:none;font-weight:bold;padding:13px 22px;border-radius:8px;">Redefinir senha</a>
-      </p>
-      <p style="font-size:12px;line-height:1.6;color:#777;margin:24px 0 0;">Se o botao nao abrir, copie e cole este link no navegador:<br><span style="word-break:break-all;">${safeResetUrl}</span></p>
-      <p style="font-size:12px;line-height:1.6;color:#777;margin:18px 0 0;">Se voce nao solicitou essa alteracao, ignore este e-mail.</p>
-    </div>
-  </div>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Redefinição de senha</title>
+</head>
+<body style="margin:0;padding:0;background:#f3f1ed;font-family:Arial,Helvetica,sans-serif;color:#1f2a24;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">Seu link de redefinição expira em ${PASSWORD_RESET_TTL_MINUTES} minutos.</div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f3f1ed;margin:0;padding:28px 14px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;background:#ffffff;border:1px solid #e7dfd0;border-radius:18px;overflow:hidden;box-shadow:0 18px 50px rgba(31,42,36,.12);">
+          <tr>
+            <td style="background:#102419;padding:34px 28px 30px;text-align:center;">
+              ${logo}
+              <div style="display:inline-block;border:1px solid rgba(217,178,76,.42);border-radius:999px;padding:7px 13px;color:#f0d88a;font-size:12px;font-weight:700;">Acesso seguro</div>
+              <h1 style="margin:20px 0 0;color:#ffffff;font-size:26px;line-height:1.25;font-weight:800;">Redefina sua senha</h1>
+              <p style="margin:10px 0 0;color:#d7dfd7;font-size:14px;line-height:1.6;">Recebemos uma solicitação para proteger o acesso à sua conta ${safeCompanyName}.</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:34px 34px 8px;">
+              <p style="margin:0 0 16px;font-size:16px;line-height:1.7;color:#27362e;">Olá, <strong>${safeFullName}</strong>.</p>
+              <p style="margin:0;font-size:15px;line-height:1.7;color:#4b5b52;">Use o botão abaixo para criar uma nova senha. Por segurança, este link expira em <strong>${PASSWORD_RESET_TTL_MINUTES} minutos</strong>.</p>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:26px 0 24px;background:#fbf8f0;border:1px solid #eadfbe;border-radius:14px;">
+                <tr>
+                  <td style="padding:18px 20px;">
+                    <p style="margin:0 0 5px;color:#856411;font-size:12px;font-weight:800;text-transform:uppercase;">Solicitação de segurança</p>
+                    <p style="margin:0;color:#425349;font-size:14px;line-height:1.6;">Se você não pediu a redefinição, nenhuma ação é necessária. Sua senha atual permanece ativa.</p>
+                  </td>
+                </tr>
+              </table>
+              <div style="text-align:center;margin:30px 0 28px;">
+                <a href="${safeResetUrl}" style="display:inline-block;background:#d8ae35;color:#122016;text-decoration:none;font-size:15px;font-weight:800;padding:15px 28px;border-radius:10px;box-shadow:0 10px 22px rgba(198,153,34,.28);">Redefinir senha</a>
+              </div>
+              <p style="margin:0 0 10px;color:#6c7a72;font-size:12px;line-height:1.6;">Se o botão não abrir, copie e cole este endereço no navegador:</p>
+              <p style="margin:0;background:#f6f3ec;border:1px solid #e8deca;border-radius:10px;padding:12px;color:#57665e;font-size:12px;line-height:1.6;word-break:break-all;">${safeResetUrl}</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:24px 34px 32px;">
+              <div style="height:1px;background:#ece5d7;margin:0 0 18px;"></div>
+              <p style="margin:0;text-align:center;color:#7b887f;font-size:12px;line-height:1.6;">E-mail automático enviado por ${safeCompanyName}. Não responda esta mensagem.</p>
+              <p style="margin:8px 0 0;text-align:center;color:#a09583;font-size:11px;line-height:1.5;">interhairlook.com.br</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return { html, text };
+}
+
+function buildSmtpTestEmail(companyName: string, fromEmail: string, logoUrl: string): { html: string; text: string } {
+  const safeCompanyName = escapeHtml(companyName);
+  const safeFromEmail = escapeHtml(fromEmail);
+  const safeLogoUrl = escapeHtml(logoUrl);
+  const logo = safeLogoUrl
+    ? `<img src="${safeLogoUrl}" width="86" alt="${safeCompanyName}" style="display:block;width:86px;max-width:86px;height:auto;border:0;margin:0 auto 16px;">`
+    : `<div style="font-size:22px;font-weight:800;color:#d9b24c;margin-bottom:14px;">${safeCompanyName}</div>`;
+  const text = `SMTP funcionando.\n\nO painel ${companyName} está enviando mensagens com o remetente ${fromEmail}.`;
+
+  const html = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Teste SMTP</title>
+</head>
+<body style="margin:0;padding:0;background:#f3f1ed;font-family:Arial,Helvetica,sans-serif;color:#1f2a24;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f3f1ed;margin:0;padding:28px 14px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border:1px solid #e7dfd0;border-radius:18px;overflow:hidden;box-shadow:0 18px 50px rgba(31,42,36,.12);">
+          <tr>
+            <td style="background:#102419;padding:32px 28px;text-align:center;">
+              ${logo}
+              <div style="display:inline-block;background:#d8ae35;color:#122016;border-radius:999px;padding:7px 14px;font-size:12px;font-weight:800;">SMTP validado</div>
+              <h1 style="margin:18px 0 0;color:#ffffff;font-size:24px;line-height:1.25;">Envio configurado</h1>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:30px 32px;text-align:center;">
+              <p style="margin:0;color:#405047;font-size:15px;line-height:1.7;">As configurações de e-mail do painel <strong>${safeCompanyName}</strong> estão aceitas pelo servidor SMTP.</p>
+              <div style="margin:24px 0 0;background:#fbf8f0;border:1px solid #eadfbe;border-radius:14px;padding:16px;">
+                <p style="margin:0 0 5px;color:#856411;font-size:12px;font-weight:800;text-transform:uppercase;">Remetente exibido</p>
+                <p style="margin:0;color:#27362e;font-size:14px;font-weight:700;">${safeFromEmail}</p>
+              </div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
 </body>
 </html>`;
 
@@ -371,26 +483,32 @@ export function createPhpApiFallbackRouter(onSettingsChanged: () => void): Route
     }
   });
 
-  router.post("/api-proxy/contact/test-smtp", expressJson(), requireSettingsManage, async (_req, res, next) => {
+  router.post("/api-proxy/contact/test-smtp", expressJson(), requireSettingsManage, async (req, res, next) => {
     try {
       const settings = await fetchSettings();
       const smtp = getSmtpSettings(settings);
       if (!isSmtpConfigured(smtp)) {
-        res.status(422).json({ sent: false, error: "SMTP nao configurado. Preencha Host, Usuario e E-mail Remetente." });
+        res.status(422).json({ sent: false, error: "SMTP nao configurado. Preencha Host, Usuario, Senha e E-mail Remetente." });
         return;
       }
 
       const company = settings["company.name"] || "Interhair Look";
+      const frontendUrl = resolveFrontendUrl(req);
+      const logoUrl = resolvePublicAssetUrl(settings["site.logo_url"] || "/logo-interhair.jpeg", frontendUrl);
+      const recipient = (settings["notify.email"] || smtp.username || smtp.fromEmail).trim();
+      const emailBody = buildSmtpTestEmail(company, smtp.fromEmail, logoUrl);
       const transport = createTransport(smtp);
       await transport.sendMail({
         from: { address: smtp.fromEmail, name: smtp.fromName },
-        to: smtp.fromEmail,
+        to: recipient,
+        replyTo: smtp.fromEmail,
         subject: `Teste SMTP - ${company}`,
-        text: `SMTP funcionando! Este e um teste automatico do painel ${company}.`,
-        html: `<p>SMTP funcionando!</p><p>As configuracoes de e-mail do painel <strong>${company}</strong> estao corretas.</p>`,
+        text: emailBody.text,
+        html: emailBody.html,
+        ...createMailEnvelope(smtp, recipient),
       });
 
-      res.json({ sent: true, message: `E-mail de teste enviado para ${smtp.fromEmail}!` });
+      res.json({ sent: true, message: `E-mail de teste enviado para ${recipient}!` });
     } catch (error) {
       logger.warn({ err: error }, "SMTP test failed in Node fallback");
       res.status(422).json({ sent: false, error: error instanceof Error ? error.message : "Falha no envio SMTP." });
@@ -449,17 +567,21 @@ export function createPhpApiFallbackRouter(onSettingsChanged: () => void): Route
         client.release();
       }
 
-      const resetUrl = `${resolveFrontendUrl(req)}/reset-password?token=${encodeURIComponent(token)}`;
+      const frontendUrl = resolveFrontendUrl(req);
+      const resetUrl = `${frontendUrl}/reset-password?token=${encodeURIComponent(token)}`;
       const company = settings["company.name"] || "Interhair Look";
-      const emailBody = buildResetEmail(company, user.full_name, resetUrl);
+      const logoUrl = resolvePublicAssetUrl(settings["site.logo_url"] || "/logo-interhair.jpeg", frontendUrl);
+      const emailBody = buildResetEmail(company, user.full_name, resetUrl, logoUrl);
 
       try {
         await createTransport(smtp).sendMail({
           from: { address: smtp.fromEmail, name: smtp.fromName },
           to: { address: user.email, name: user.full_name },
-          subject: `Recuperacao de senha - ${company}`,
+          replyTo: smtp.fromEmail,
+          subject: `Recuperação de senha - ${company}`,
           text: emailBody.text,
           html: emailBody.html,
+          ...createMailEnvelope(smtp, user.email),
         });
       } catch (error) {
         await getPool().query("UPDATE password_reset_tokens SET used_at = NOW() WHERE token_hash = $1 AND used_at IS NULL", [tokenHash]);

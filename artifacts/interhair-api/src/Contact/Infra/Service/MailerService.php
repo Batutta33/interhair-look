@@ -24,6 +24,7 @@ final class MailerService
     {
         return $this->host !== ''
             && $this->username !== ''
+            && $this->password !== ''
             && $this->fromEmail !== '';
     }
 
@@ -55,6 +56,10 @@ final class MailerService
                 $mail->SMTPSecure = PHPMailer::ENCRYPTION_SMTPS;
             } else {
                 $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
+            }
+
+            if (filter_var($this->username, FILTER_VALIDATE_EMAIL)) {
+                $mail->Sender = $this->username;
             }
 
             $mail->setFrom($this->fromEmail, $this->fromName);

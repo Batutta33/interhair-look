@@ -580,7 +580,7 @@ export default function AdminSettingsPage() {
                 <Field label="Nome do Remetente" name="smtp.from_name" value={form['smtp.from_name'] ?? ''} onChange={set}
                   placeholder="Interhair Look" hint="Nome que aparece no campo 'De:' do e-mail." />
                 <Field label="E-mail do Remetente" name="smtp.from_email" value={form['smtp.from_email'] ?? ''} onChange={set}
-                  type="email" placeholder="contato@interhairlook.com.br" hint="Deve ser autorizado pelo servidor SMTP." />
+                  type="email" placeholder="no-reply@interhairlook.com.br" hint="Endereço exibido no campo 'De:' dos e-mails enviados." />
               </div>
 
               {/* Providers help */}
@@ -620,7 +620,7 @@ export default function AdminSettingsPage() {
                   {smtpTesting ? 'Testando…' : '📡 Salvar e Testar Conexão'}
                 </button>
                 <p className="text-xs text-muted-foreground">
-                  Salva as configurações e envia um e-mail de teste para o endereço configurado.
+                  Salva as configurações e envia um e-mail de teste para o e-mail de notificações ou login SMTP.
                 </p>
               </div>
 

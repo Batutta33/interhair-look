@@ -2,6 +2,8 @@
 
 require_once dirname(__DIR__) . '/vendor/autoload.php';
 
+use Interhair\Shared\Infra\Database\PdoConnectionFactory;
+
 $dotenv = Dotenv\Dotenv::createImmutable(dirname(__DIR__));
 $dotenv->safeLoad();
 
@@ -54,31 +56,6 @@ function ih_split_sql_statements(string $sql): array
     return $statements;
 }
 
-function ih_create_pdo(string $databaseUrl): PDO
-{
-    $parsed = parse_url($databaseUrl);
-    if ($parsed === false) {
-        throw new RuntimeException('DATABASE_URL inválida.');
-    }
-
-    $host = $parsed['host'] ?? 'localhost';
-    $port = (int)($parsed['port'] ?? 5432);
-    $dbName = ltrim((string)($parsed['path'] ?? '/postgres'), '/');
-    $user = (string)($parsed['user'] ?? '');
-    $pass = (string)($parsed['pass'] ?? '');
-
-    if ($dbName === '') {
-        throw new RuntimeException('DATABASE_URL sem nome de banco.');
-    }
-
-    $dsn = "pgsql:host={$host};port={$port};dbname={$dbName}";
-
-    return new PDO($dsn, $user, $pass, [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-    ]);
-}
-
 $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
 if (!in_array($method, ['GET', 'POST'], true)) {
     ih_json_exit(405, ['message' => 'Método não permitido. Use GET ou POST.']);
@@ -123,7 +100,7 @@ $dryRun = filter_var($_GET['dry_run'] ?? '0', FILTER_VALIDATE_BOOLEAN);
 
 try {
     if (!$dryRun) {
-        $pdo = ih_create_pdo($databaseUrl);
+        $pdo = PdoConnectionFactory::create($databaseUrl);
         foreach ($statements as $statement) {
             $pdo->exec($statement);
         }

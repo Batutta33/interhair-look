@@ -7,6 +7,7 @@ import { fileURLToPath } from "url";
 import { createProxyMiddleware } from "http-proxy-middleware";
 import { logger } from "./lib/logger";
 import { WebhookHandlers } from "./webhookHandlers";
+import { createPhpApiFallbackRouter } from "./routes/phpFallbacks";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -79,6 +80,9 @@ app.post(
 
 
 // ── Recovery endpoint fallback (Node side) ───────────────────────────────
+// Node fallbacks for PHP routes that may lag behind the frontend deployment.
+app.use(createPhpApiFallbackRouter(() => publicApiCache.clear()));
+
 // Useful while PHP route rollout is propagating in production.
 app.post(
   "/auth/forgot-password",

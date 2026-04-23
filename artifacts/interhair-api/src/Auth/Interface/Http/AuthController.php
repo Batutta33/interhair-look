@@ -13,6 +13,7 @@ use Interhair\Shared\Infra\Http\JsonResponse;
 use Interhair\Shared\Domain\Exception\UnauthorizedException;
 use DomainException;
 use InvalidArgumentException;
+use Interhair\Shared\Domain\ValueObject\Email;
 
 final class AuthController
 {
@@ -65,6 +66,29 @@ final class AuthController
             error_log('[AuthController::login] Unexpected error: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
             return JsonResponse::error(['message' => 'Erro interno no servidor.']);
         }
+    }
+
+
+    public function forgotPassword(Request $request): JsonResponse
+    {
+        $body  = $request->json();
+        $email = trim((string) ($body['email'] ?? ''));
+
+        if ($email === '') {
+            return JsonResponse::unprocessable(['message' => 'Informe o e-mail cadastrado.']);
+        }
+
+        try {
+            Email::from($email);
+        } catch (\Throwable) {
+            return JsonResponse::unprocessable(['message' => 'Informe um e-mail válido.']);
+        }
+
+        // Resposta neutra para evitar enumeração de contas.
+        // Fluxo de geração/envio de token será conectado ao provedor de e-mail.
+        return JsonResponse::ok([
+            'message' => 'Se o e-mail existir, enviaremos o link de recuperação em instantes.'
+        ]);
     }
 
     public function me(Request $request): JsonResponse

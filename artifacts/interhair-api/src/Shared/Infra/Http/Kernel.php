@@ -237,6 +237,7 @@ final class Kernel
 
         // Auth
         $this->router->post('/api/auth/login',            [$authController, 'login']);
+        $this->router->post('/api/auth/forgot-password',  [$authController, 'forgotPassword']);
         $this->router->get('/api/auth/me',               fn ($r) => $authMiddleware->handle($r, fn ($req) => $authController->me($req)));
         $this->router->post('/api/auth/change-password', fn ($r) => $authMiddleware->handle($r, fn ($req) => $authController->changePassword($req)));
 

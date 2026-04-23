@@ -24,7 +24,7 @@ const DEFAULTS: SiteSettings = {
   'smtp.username':  '',
   'smtp.password':  '',
   'smtp.from_name': 'Interhair Look',
-  'smtp.from_email':'',
+  'smtp.from_email':'no-reply@interhairlook.com.br',
   'smtp.encryption':'tls',
   'notify.enabled':  'false',
   'notify.email':    '',

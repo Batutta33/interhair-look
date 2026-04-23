@@ -41,7 +41,7 @@ final class ContactController
 
         // Load SMTP settings
         $settingsRows = $this->pdo
-            ->query("SELECT key, value FROM site_settings WHERE key LIKE 'smtp.%' OR key = 'company.name'")
+            ->query("SELECT key, value FROM site_settings WHERE key LIKE 'smtp.%' OR key IN ('company.name', 'notify.email')")
             ->fetchAll(PDO::FETCH_KEY_PAIR);
 
         $mailer = MailerService::fromSettings($settingsRows);
@@ -116,7 +116,9 @@ final class ContactController
             return JsonResponse::unprocessable(['sent' => false, 'error' => 'SMTP não configurado. Preencha Host, Usuário e E-mail Remetente.']);
         }
 
-        $toEmail = $settingsRows['smtp.from_email'] ?? '';
+        $toEmail = trim((string) ($settingsRows['notify.email'] ?? ''))
+            ?: trim((string) ($settingsRows['smtp.username'] ?? ''))
+            ?: trim((string) ($settingsRows['smtp.from_email'] ?? ''));
         $company = $settingsRows['company.name'] ?? 'Interhair Look';
 
         $html = <<<HTML

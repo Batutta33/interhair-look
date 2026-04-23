@@ -39,10 +39,11 @@ Quando estiver pronto para publicar:
 
 ### Se alterar o schema do banco:
 1. Edite o arquivo `artifacts/interhair-api/database/migrate.php`
-2. Adicione a nova migration ao final do array
-3. Após o merge em main, **acesse o Hostinger Shared Hosting** e execute a migration manualmente:
-   - File Manager → `public_html/interhair-api/database/migrate.php`
-   - Ou via URL: `https://api.interhairlook.com.br/migrate` (se criar rota protegida)
+2. Crie um novo arquivo `.psql` em `artifacts/interhair-api/database/patches/` (prefixo com data para ordem)
+3. Após o merge em main, execute as migrations incrementalmente (sem rota destrutiva):
+   - Via CLI (SSH): `php public_html/interhair-api/database/migrate.php`
+   - Ou via rota protegida (apenas POST + header):
+     `curl -X POST https://api.interhairlook.com.br/migrate -H 'X-MAINTENANCE-TOKEN: <token>'`
 
 ### Se o Codex alterar o banco:
 O PR do Codex virá com as mudanças no `migrate.php`.
@@ -52,12 +53,11 @@ Verifique o diff antes de aprovar o merge.
 
 ## API PHP — Como atualizar
 
-A API PHP no Hostinger Shared Hosting **não tem deploy automático**.
-Quando alterar arquivos em `artifacts/interhair-api/`:
+A API PHP no Hostinger Shared Hosting pode ser atualizada automaticamente com
+`.github/workflows/deploy-php.yml` (SFTP + pós-deploy por SSH).
 
-1. Gere um novo pacote (ou faça manualmente)
-2. Suba os arquivos alterados via Gerenciador de Arquivos
-3. Sobrescreva os arquivos em `public_html/interhair-api/`
+Quando alterar arquivos em `artifacts/interhair-api/`, o workflow publica os
+arquivos em `public_html/interhair-api/` e executa smoke check.
 
 ---
 
@@ -70,6 +70,7 @@ Para ativar os workflows automáticos, adicione os arquivos manualmente no GitHu
 2. Crie a pasta `.github/workflows/` (clique em "Add file" → "Create new file" → digite `.github/workflows/ci.yml`)
 3. Cole o conteúdo do arquivo `deploy/ci-workflow.yml`
 4. Repita para `deploy/deploy-workflow.yml`
+5. Adicione `.github/workflows/deploy-php.yml` para deploy automático da API PHP
 
 > **Nota:** O token do Replit não tem escopo `workflow` para criar esses arquivos via API.
 > Alternativa: regenere o token com o escopo `workflow` em github.com/settings/tokens

@@ -1,0 +1,69 @@
+name: Deploy PHP API to Hostinger
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'artifacts/interhair-api/**'
+      - '.github/workflows/deploy-php.yml'
+
+concurrency:
+  group: deploy-php-main
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Package PHP API
+        run: |
+          set -euo pipefail
+          rm -rf .deploy-php
+          mkdir -p .deploy-php/interhair-api
+          rsync -av \
+            --exclude '.env' \
+            --exclude '.env.*' \
+            --exclude '.git' \
+            --exclude 'node_modules' \
+            artifacts/interhair-api/ .deploy-php/interhair-api/
+
+      - name: Upload PHP API via SFTP
+        uses: wlixcc/SFTP-Deploy-Action@v1.2.6
+        with:
+          server: ${{ secrets.HOSTINGER_HOST }}
+          username: ${{ secrets.HOSTINGER_USER }}
+          password: ${{ secrets.HOSTINGER_PASSWORD }}
+          port: ${{ secrets.HOSTINGER_PORT }}
+          local_path: '.deploy-php/interhair-api/*'
+          remote_path: ${{ secrets.HOSTINGER_PHP_PATH }}
+          sftp_only: true
+
+      - name: Install composer dependencies on server
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.HOSTINGER_HOST }}
+          username: ${{ secrets.HOSTINGER_USER }}
+          password: ${{ secrets.HOSTINGER_PASSWORD }}
+          port: ${{ secrets.HOSTINGER_PORT }}
+          script: |
+            set -e
+            cd "${{ secrets.HOSTINGER_PHP_PATH }}"
+            if [ -f composer.json ]; then
+              composer install --no-dev --optimize-autoloader --no-interaction
+            fi
+
+      - name: Smoke check PHP API health
+        env:
+          HEALTH_URL: ${{ secrets.PHP_API_HEALTH_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HEALTH_URL:-}" ]; then
+            echo "PHP_API_HEALTH_URL is not configured" >&2
+            exit 1
+          fi
+          code=$(curl -sS -o /tmp/health.json -w '%{http_code}' "$HEALTH_URL")
+          cat /tmp/health.json
+          test "$code" = "200"

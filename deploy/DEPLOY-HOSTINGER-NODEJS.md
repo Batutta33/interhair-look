@@ -91,6 +91,8 @@ do arquivo `.env.example`:
 | `PORT` | `3000` |
 | `DATABASE_URL` | URL do PostgreSQL (Neon ou Supabase) |
 | `SESSION_SECRET` | Valor aleatório (veja abaixo) |
+| `JWT_SECRET` | Mesmo valor configurado na API PHP |
+| `FRONTEND_URL` | URL pública do site, ex: `https://seudominio.com` |
 | `PHP_API_URL` | URL do subdomínio PHP, ex: `https://api.seudominio.com` |
 | `STRIPE_SECRET_KEY` | Sua chave Stripe (se usar pagamentos) |
 
@@ -137,6 +139,8 @@ Após o setup inicial, cada `git push main`:
 - [ ] API PHP no subdomínio `.env` configurado
 - [ ] `PHP_API_URL` configurado no Web App Node.js
 - [ ] `SESSION_SECRET` configurado (valor aleatório único)
+- [ ] `JWT_SECRET` configurado no Web App Node.js com o mesmo valor da API PHP
+- [ ] `FRONTEND_URL` configurado com a URL pública do site
 - [ ] Build Command e Start Command configurados na Hostinger
 - [ ] Primeiro deploy realizado com sucesso
 - [ ] Testado: login, listagem de produtos, upload de imagem

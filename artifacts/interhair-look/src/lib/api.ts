@@ -1,5 +1,6 @@
 const BASE_URL = import.meta.env.BASE_URL?.replace(/\/$/, '') ?? '';
 const API_BASE = `${BASE_URL}/api-proxy`;
+const NODE_API_BASE = `${BASE_URL}/node-api`;
 
 /**
  * Resolve image URLs from the database:
@@ -189,7 +190,9 @@ async function request<T>(
   }
 
   if (!res.ok) {
-    throw new Error(data?.message ?? `HTTP ${res.status}`);
+    const err = new Error(data?.message ?? `HTTP ${res.status}`) as Error & { status?: number };
+    err.status = res.status;
+    throw err;
   }
 
   return data as T;
@@ -245,11 +248,35 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ currentPassword, newPassword, confirmPassword }),
       }),
-    requestPasswordReset: (email: string) =>
-      request<{ message: string }>('/auth/forgot-password', {
-        method: 'POST',
-        body: JSON.stringify({ email }),
-      }),
+    requestPasswordReset: async (email: string) => {
+      const payload = { email: email.trim() };
+
+      try {
+        return await request<{ message: string }>('/auth/forgot-password', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+      } catch (err: unknown) {
+        const e = err as Error & { status?: number };
+        if (e.status !== 404) {
+          throw e;
+        }
+
+        // Fallback de compatibilidade: ambientes que ainda não publicaram a rota na PHP API.
+        const res = await fetch(`${NODE_API_BASE}/auth/forgot-password`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data?.message ?? 'Não foi possível enviar o link de recuperação agora.');
+        }
+
+        return data as { message: string };
+      }
+    },
   },
 
   products: {

@@ -8,6 +8,7 @@ use Interhair\Auth\Application\AppService\AuthenticateUserAppService;
 use Interhair\Auth\Application\AppService\ChangePasswordAppService;
 use Interhair\Auth\Application\DTO\AuthenticateInput;
 use Interhair\Auth\Domain\Exception\RateLimitException;
+use Interhair\Auth\Infra\Service\PasswordResetService;
 use Interhair\Shared\Infra\Http\Request;
 use Interhair\Shared\Infra\Http\JsonResponse;
 use Interhair\Shared\Domain\Exception\UnauthorizedException;
@@ -19,7 +20,8 @@ final class AuthController
 {
     public function __construct(
         private readonly AuthenticateUserAppService $authenticateService,
-        private readonly ChangePasswordAppService   $changePasswordService
+        private readonly ChangePasswordAppService   $changePasswordService,
+        private readonly PasswordResetService       $passwordResetService
     ) {}
 
     public function login(Request $request): JsonResponse
@@ -84,11 +86,41 @@ final class AuthController
             return JsonResponse::unprocessable(['message' => 'Informe um e-mail válido.']);
         }
 
+        try {
+            $this->passwordResetService->requestReset(
+                Email::from($email),
+                $request->clientIp(),
+                $request->header('origin')
+            );
+        } catch (\Throwable $e) {
+            error_log('[AuthController::forgotPassword] Unexpected error: ' . $e->getMessage());
+        }
+
         // Resposta neutra para evitar enumeração de contas.
-        // Fluxo de geração/envio de token será conectado ao provedor de e-mail.
         return JsonResponse::ok([
             'message' => 'Se o e-mail existir, enviaremos o link de recuperação em instantes.'
         ]);
+    }
+
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $body = $request->json();
+
+        try {
+            $this->passwordResetService->resetPassword(
+                plainToken:      (string) ($body['token'] ?? ''),
+                newPassword:     (string) ($body['newPassword'] ?? ''),
+                confirmPassword: (string) ($body['confirmPassword'] ?? ''),
+                clientIp:        $request->clientIp(),
+            );
+
+            return JsonResponse::ok(['message' => 'Senha redefinida com sucesso.']);
+        } catch (DomainException | InvalidArgumentException $e) {
+            return JsonResponse::unprocessable(['message' => $e->getMessage()]);
+        } catch (\Throwable $e) {
+            error_log('[AuthController::resetPassword] Unexpected error: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+            return JsonResponse::error(['message' => 'Erro interno no servidor.']);
+        }
     }
 
     public function me(Request $request): JsonResponse

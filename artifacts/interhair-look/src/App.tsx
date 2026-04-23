@@ -9,6 +9,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 
 const NotFound = lazy(() => import("@/pages/not-found"));
 const LoginPage = lazy(() => import("@/pages/login"));
+const ResetPasswordPage = lazy(() => import("@/pages/reset-password"));
 const MaintenancePage = lazy(() => import("@/pages/maintenance"));
 const DevModePage = lazy(() => import("@/pages/devmode"));
 const DashboardPage = lazy(() => import("@/pages/admin/dashboard"));
@@ -145,7 +146,7 @@ function MaintenanceGuard({ children }: { children: React.ReactNode }) {
   if (!isLoaded) return null;
   if (!isMaintenanceOn && !isDevModeOn) return <>{children}</>;
 
-  const isExempt = location.startsWith('/admin') || location === '/login';
+  const isExempt = location.startsWith('/admin') || location === '/login' || location === '/reset-password';
   if (isExempt) return <>{children}</>;
 
   if (isMaintenanceOn) {
@@ -172,6 +173,7 @@ function Router() {
 
           {/* Auth */}
           <Route path="/login" component={LoginPage} />
+          <Route path="/reset-password" component={ResetPasswordPage} />
 
           {/* Admin (protected) */}
           <Route path="/admin" component={() => <ProtectedRoute component={DashboardPage} />} />

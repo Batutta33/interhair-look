@@ -190,7 +190,13 @@ async function request<T>(
   }
 
   if (!res.ok) {
-    const err = new Error(data?.message ?? `HTTP ${res.status}`) as Error & { status?: number };
+    const message =
+      data?.message
+      ?? data?.error
+      ?? data?.errors?._
+      ?? (typeof data?.errors === 'object' ? Object.values(data.errors)[0] : undefined)
+      ?? `HTTP ${res.status}`;
+    const err = new Error(String(message)) as Error & { status?: number };
     err.status = res.status;
     throw err;
   }
@@ -277,6 +283,11 @@ export const api = {
         return data as { message: string };
       }
     },
+    resetPassword: (token: string, newPassword: string, confirmPassword: string) =>
+      request<{ message: string }>('/auth/reset-password', {
+        method: 'POST',
+        body: JSON.stringify({ token, newPassword, confirmPassword }),
+      }),
   },
 
   products: {

@@ -64,6 +64,53 @@ final class SettingsController
         'home.social_proof_text',
     ];
 
+    private const DEFAULT_SETTINGS = [
+        'company.name' => 'Interhair Look',
+        'company.email' => 'contato@interhairlook.com.br',
+        'company.phone' => '(11) 9 9999-9999',
+        'company.address' => 'Sao Paulo, SP - Brasil',
+        'company.hours' => 'Seg - Sex, das 9h as 18h',
+        'contact.whatsapp' => '5511999999999',
+        'contact.whatsapp_message' => 'Ola! Gostaria de saber mais sobre as proteses capilares Interhair Look.',
+        'social.instagram' => '',
+        'social.facebook' => '',
+        'social.youtube' => '',
+        'social.tiktok' => '',
+        'social.linkedin' => '',
+        'seo.title' => 'Interhair Look - Proteses Capilares Premium',
+        'seo.description' => 'Proteses capilares de alta qualidade para devolver sua confianca e naturalidade.',
+        'seo.keywords' => 'protese capilar, peruca, cabelo, naturalidade, Sao Paulo',
+        'seo.og_image' => '',
+        'map.embed_url' => '',
+        'smtp.host' => '',
+        'smtp.port' => '587',
+        'smtp.username' => '',
+        'smtp.password' => '',
+        'smtp.from_name' => 'Interhair Look',
+        'smtp.from_email' => '',
+        'smtp.encryption' => 'tls',
+        'notify.enabled' => 'false',
+        'notify.email' => '',
+        'notify.min_level' => 'error',
+        'site.logo_url' => '',
+        'site.favicon_url' => '',
+        'site.maintenance_mode' => 'false',
+        'site.maintenance_message' => 'Estamos aprimorando nossa plataforma para oferecer uma experiencia ainda melhor. Voltamos em breve!',
+        'site.maintenance_end_time' => '',
+        'site.maintenance_bypass_token' => '',
+        'site.site_status' => 'online',
+        'site.dev_message' => 'Estamos construindo algo incrivel. Novas funcionalidades chegando em breve!',
+        'home.hero_image_url' => 'static:/images/hero-main.png',
+        'home.hero_badge' => 'Proteses Capilares Premium',
+        'home.hero_title' => 'Recupere sua confianca e naturalidade',
+        'home.hero_subtitle' => 'Proteses capilares de alta qualidade, feitas para se adaptar perfeitamente ao seu estilo de vida.',
+        'home.hero_cta_primary_text' => 'Ver Produtos',
+        'home.hero_cta_primary_href' => '/produtos',
+        'home.hero_cta_secondary_text' => 'Saiba Mais',
+        'home.hero_cta_secondary_href' => '/sobre',
+        'home.social_proof_text' => '+800 clientes satisfeitos',
+    ];
+
     public function __construct(private readonly PDO $pdo) {}
 
     /** GET /api/settings - public, safe subset only */
@@ -159,8 +206,10 @@ final class SettingsController
         $stmt->execute(array_values($keys));
 
         $rows = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+        $saved = is_array($rows) ? $rows : [];
+        $defaults = array_intersect_key(self::DEFAULT_SETTINGS, array_flip($keys));
 
-        return is_array($rows) ? $rows : [];
+        return array_merge($defaults, $saved);
     }
 
     private function hasPermission(Request $request, string $permission): bool

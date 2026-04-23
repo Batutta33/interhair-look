@@ -39,6 +39,7 @@ try {
 }
 
 // Drop all entity tables to apply dual-key schema (id SERIAL + uuid)
+$pdo->exec("DROP TABLE IF EXISTS password_reset_tokens CASCADE");
 $pdo->exec("DROP TABLE IF EXISTS user_permissions CASCADE");
 $pdo->exec("DROP TABLE IF EXISTS users CASCADE");
 $pdo->exec("DROP TABLE IF EXISTS products CASCADE");
@@ -71,9 +72,24 @@ CREATE TABLE IF NOT EXISTS user_permissions (
     PRIMARY KEY (user_id, permission)
 );
 
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+    id           BIGSERIAL    PRIMARY KEY,
+    user_id      UUID         NOT NULL REFERENCES users(uuid) ON DELETE CASCADE,
+    token_hash   CHAR(64)     NOT NULL UNIQUE,
+    expires_at   TIMESTAMP    NOT NULL,
+    used_at      TIMESTAMP,
+    requested_ip VARCHAR(64)  NOT NULL DEFAULT '',
+    created_at   TIMESTAMP    NOT NULL DEFAULT NOW()
+);
+
 CREATE INDEX IF NOT EXISTS idx_users_email  ON users(email);
 CREATE INDEX IF NOT EXISTS idx_users_role   ON users(role);
 CREATE INDEX IF NOT EXISTS idx_users_status ON users(status);
+CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_user_open
+    ON password_reset_tokens(user_id, created_at DESC)
+    WHERE used_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_expires
+    ON password_reset_tokens(expires_at);
 
 CREATE TABLE IF NOT EXISTS products (
     id                   SERIAL       PRIMARY KEY,

@@ -316,8 +316,8 @@ export default function AdminSettingsPage() {
         setSmtpTestResult({ ok: false, message: data.error ?? 'Falha no envio. Verifique as credenciais.' });
       }
     } catch (err: unknown) {
-      const e = err as { error?: string };
-      setSmtpTestResult({ ok: false, message: e?.error ?? 'Erro de rede ou servidor.' });
+      const e = err as Error;
+      setSmtpTestResult({ ok: false, message: e.message || 'Erro de rede ou servidor.' });
     } finally {
       setSmtpTesting(false);
     }
@@ -331,8 +331,12 @@ export default function AdminSettingsPage() {
       setForm({ ...ctxSettings, ...adminData });
       await refresh();
       toast({ title: 'Configurações salvas!', description: 'As alterações já estão ativas no site.' });
-    } catch {
-      toast({ title: 'Erro ao salvar', description: 'Verifique sua conexão e tente novamente.', variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({
+        title: 'Erro ao salvar',
+        description: (err as Error).message || 'Verifique sua conexao e tente novamente.',
+        variant: 'destructive',
+      });
     } finally {
       setSaving(false);
     }

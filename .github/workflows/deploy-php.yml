@@ -14,9 +14,41 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      DEPLOY_HOST: ${{ secrets.HOSTINGER_HOST }}
+      DEPLOY_USER: ${{ secrets.HOSTINGER_USER }}
+      DEPLOY_PASSWORD: ${{ secrets.HOSTINGER_PASSWORD }}
+      DEPLOY_PORT: ${{ secrets.HOSTINGER_PORT || '22' }}
+      DEPLOY_REMOTE_PATH: ${{ secrets.HOSTINGER_PHP_PATH || secrets.HOSTINGER_REMOTE_PATH }}
+      DEPLOY_HEALTH_URL: ${{ secrets.PHP_API_HEALTH_URL }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Validate required deploy secrets
+        run: |
+          set -euo pipefail
+          missing=0
+          for key in DEPLOY_HOST DEPLOY_USER DEPLOY_PASSWORD DEPLOY_REMOTE_PATH DEPLOY_HEALTH_URL; do
+            if [ -z "${!key:-}" ]; then
+              echo "::error::Missing required secret for $key"
+              missing=1
+            fi
+          done
+
+          if [ "$missing" -ne 0 ]; then
+            cat <<'EOF'
+Required secrets:
+- HOSTINGER_HOST
+- HOSTINGER_USER
+- HOSTINGER_PASSWORD
+- HOSTINGER_PHP_PATH (or HOSTINGER_REMOTE_PATH)
+- PHP_API_HEALTH_URL
+Optional:
+- HOSTINGER_PORT (default: 22)
+EOF
+            exit 1
+          fi
 
       - name: Package PHP API
         run: |
@@ -33,37 +65,31 @@ jobs:
       - name: Upload PHP API via SFTP
         uses: wlixcc/SFTP-Deploy-Action@v1.2.6
         with:
-          server: ${{ secrets.HOSTINGER_HOST }}
-          username: ${{ secrets.HOSTINGER_USER }}
-          password: ${{ secrets.HOSTINGER_PASSWORD }}
-          port: ${{ secrets.HOSTINGER_PORT }}
+          server: ${{ env.DEPLOY_HOST }}
+          username: ${{ env.DEPLOY_USER }}
+          password: ${{ env.DEPLOY_PASSWORD }}
+          port: ${{ env.DEPLOY_PORT }}
           local_path: '.deploy-php/interhair-api/*'
-          remote_path: ${{ secrets.HOSTINGER_PHP_PATH }}
+          remote_path: ${{ env.DEPLOY_REMOTE_PATH }}
           sftp_only: true
 
       - name: Install composer dependencies on server
         uses: appleboy/ssh-action@v1.0.3
         with:
-          host: ${{ secrets.HOSTINGER_HOST }}
-          username: ${{ secrets.HOSTINGER_USER }}
-          password: ${{ secrets.HOSTINGER_PASSWORD }}
-          port: ${{ secrets.HOSTINGER_PORT }}
+          host: ${{ env.DEPLOY_HOST }}
+          username: ${{ env.DEPLOY_USER }}
+          password: ${{ env.DEPLOY_PASSWORD }}
+          port: ${{ env.DEPLOY_PORT }}
           script: |
             set -e
-            cd "${{ secrets.HOSTINGER_PHP_PATH }}"
+            cd "${{ env.DEPLOY_REMOTE_PATH }}"
             if [ -f composer.json ]; then
               composer install --no-dev --optimize-autoloader --no-interaction
             fi
 
       - name: Smoke check PHP API health
-        env:
-          HEALTH_URL: ${{ secrets.PHP_API_HEALTH_URL }}
         run: |
           set -euo pipefail
-          if [ -z "${HEALTH_URL:-}" ]; then
-            echo "PHP_API_HEALTH_URL is not configured" >&2
-            exit 1
-          fi
-          code=$(curl -sS -o /tmp/health.json -w '%{http_code}' "$HEALTH_URL")
+          code=$(curl -sS -o /tmp/health.json -w '%{http_code}' "$DEPLOY_HEALTH_URL")
           cat /tmp/health.json
           test "$code" = "200"

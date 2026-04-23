@@ -1,6 +1,7 @@
 const BASE_URL = import.meta.env.BASE_URL?.replace(/\/$/, '') ?? '';
 const API_BASE = `${BASE_URL}/api-proxy`;
 const NODE_API_BASE = `${BASE_URL}/node-api`;
+const NODE_ROOT_BASE = BASE_URL || '';
 
 /**
  * Resolve image URLs from the database:
@@ -262,19 +263,27 @@ export const api = {
           throw e;
         }
 
-        // Fallback de compatibilidade: ambientes que ainda não publicaram a rota na PHP API.
-        const res = await fetch(`${NODE_API_BASE}/auth/forgot-password`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
+        // Fallbacks de compatibilidade:
+        // 1) /node-api/auth/forgot-password (deploy com Nginx expondo Node em subrota)
+        // 2) /auth/forgot-password (deploy único com app Node servindo frontend e rotas no mesmo host)
+        for (const fallbackBase of [NODE_API_BASE, NODE_ROOT_BASE]) {
+          const res = await fetch(`${fallbackBase}/auth/forgot-password`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
 
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(data?.message ?? 'Não foi possível enviar o link de recuperação agora.');
+          const data = await res.json().catch(() => ({}));
+          if (res.ok) {
+            return data as { message: string };
+          }
+
+          if (res.status !== 404) {
+            throw new Error(data?.message ?? 'Não foi possível enviar o link de recuperação agora.');
+          }
         }
 
-        return data as { message: string };
+        throw new Error('Recuperação de senha indisponível: rota /auth/forgot-password não está publicada no backend.');
       }
     },
   },
@@ -824,5 +833,4 @@ export const heroApi = {
   deleteImage: (): Promise<void> =>
     request('/admin/upload/hero', { method: 'DELETE' }),
 };
-
 

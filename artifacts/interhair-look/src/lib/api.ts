@@ -245,6 +245,11 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ currentPassword, newPassword, confirmPassword }),
       }),
+    requestPasswordReset: (email: string) =>
+      request<{ message: string }>('/auth/forgot-password', {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      }),
   },
 
   products: {

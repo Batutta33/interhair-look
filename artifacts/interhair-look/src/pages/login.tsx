@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { useLocation, useSearch } from 'wouter';
 import { useAuth } from '@/lib/auth-context';
+import { api } from '@/lib/api';
 import { Link } from 'wouter';
-import { ShieldAlert, Eye, EyeOff, Sparkles, ShieldCheck, LockKeyhole } from 'lucide-react';
+import { ShieldAlert, Eye, EyeOff, Sparkles, ShieldCheck, LockKeyhole, Mail, Loader2, X } from 'lucide-react';
 
 const ADMIN_ROLES = ['super_admin', 'admin', 'manager', 'operator'];
 
@@ -19,6 +20,13 @@ export default function LoginPage() {
   const [showPw, setShowPw]     = useState(false);
   const [error, setError]       = useState('');
   const [loading, setLoading]   = useState(false);
+
+  // Forgot password modal
+  const [showForgotModal, setShowForgotModal] = useState(false);
+  const [forgotEmail, setForgotEmail]         = useState('');
+  const [forgotLoading, setForgotLoading]     = useState(false);
+  const [forgotError, setForgotError]         = useState('');
+  const [forgotSuccess, setForgotSuccess]     = useState('');
 
   // Rate-limit countdown
   const [blockedFor, setBlockedFor] = useState(0);
@@ -41,6 +49,19 @@ export default function LoginPage() {
     }, 1000);
     return () => clearInterval(timerRef.current!);
   }, [blockedFor]);
+
+  useEffect(() => {
+    if (!showForgotModal) return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowForgotModal(false);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showForgotModal]);
 
   const formatCountdown = (s: number) =>
     s >= 60
@@ -72,6 +93,36 @@ export default function LoginPage() {
       }
     } finally {
       setLoading(false);
+    }
+  };
+
+  const openForgotPasswordModal = () => {
+    setForgotEmail(email);
+    setForgotError('');
+    setForgotSuccess('');
+    setShowForgotModal(true);
+  };
+
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const normalizedEmail = forgotEmail.trim();
+    if (!normalizedEmail) {
+      setForgotError('Informe o e-mail cadastrado.');
+      return;
+    }
+
+    setForgotLoading(true);
+    setForgotError('');
+    setForgotSuccess('');
+
+    try {
+      const response = await api.auth.requestPasswordReset(normalizedEmail);
+      setForgotSuccess(response.message || 'Se o e-mail existir, enviaremos o link de recuperação em instantes.');
+    } catch (err: unknown) {
+      const e = err as Error;
+      setForgotError(e.message || 'Não foi possível enviar o link de recuperação. Tente novamente.');
+    } finally {
+      setForgotLoading(false);
     }
   };
 
@@ -175,7 +226,16 @@ export default function LoginPage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-sm font-medium text-zinc-200">Senha</label>
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="block text-sm font-medium text-zinc-200">Senha</label>
+                  <button
+                    type="button"
+                    onClick={openForgotPasswordModal}
+                    className="text-xs font-medium text-[#d4af37] transition-colors hover:text-[#f0d98e] hover:underline"
+                  >
+                    Esqueci minha senha
+                  </button>
+                </div>
                 <div className="relative">
                   <input
                     type={showPw ? 'text' : 'password'}
@@ -222,6 +282,82 @@ export default function LoginPage() {
           </div>
         </section>
       </div>
+
+      {showForgotModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-[2px]"
+          onClick={() => setShowForgotModal(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-[#c9a227]/40 bg-[#121212] p-6 shadow-[0_25px_70px_rgba(0,0,0,0.6)]"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="mb-5 flex items-start justify-between gap-4">
+              <div>
+                <h3 className="text-xl font-bold text-white" style={{ fontFamily: 'var(--app-font-serif)' }}>
+                  Recuperar senha
+                </h3>
+                <p className="mt-1 text-sm text-zinc-400">
+                  Digite seu e-mail cadastrado para receber o link de recuperação.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowForgotModal(false)}
+                className="rounded-md p-1 text-zinc-400 transition hover:bg-white/5 hover:text-zinc-200"
+                aria-label="Fechar modal"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {forgotError && (
+              <div className="mb-4 rounded-xl border border-red-400/40 bg-red-500/10 p-3 text-sm text-red-200">
+                {forgotError}
+              </div>
+            )}
+
+            {forgotSuccess && (
+              <div className="mb-4 rounded-xl border border-emerald-400/40 bg-emerald-500/10 p-3 text-sm text-emerald-200">
+                {forgotSuccess}
+              </div>
+            )}
+
+            <form onSubmit={handleForgotPassword} className="space-y-4">
+              <div>
+                <label className="mb-1 block text-sm font-medium text-zinc-200">E-mail cadastrado</label>
+                <div className="relative">
+                  <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+                  <input
+                    type="email"
+                    value={forgotEmail}
+                    onChange={e => setForgotEmail(e.target.value)}
+                    className="w-full rounded-xl border border-zinc-700 bg-zinc-900/80 py-2.5 pl-9 pr-3 text-sm text-white placeholder:text-zinc-500 focus:border-[#c9a227] focus:outline-none focus:ring-2 focus:ring-[#c9a227]/30"
+                    placeholder="seu@email.com"
+                    autoComplete="email"
+                    required
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={forgotLoading}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#a37f12] via-[#c9a227] to-[#e2c66d] py-2.5 font-semibold text-black shadow-[0_10px_24px_rgba(201,162,39,0.35)] transition-all hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {forgotLoading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Enviando link...
+                  </>
+                ) : (
+                  'Enviar link de recuperação'
+                )}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

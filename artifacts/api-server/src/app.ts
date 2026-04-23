@@ -97,6 +97,23 @@ app.post(
   }
 );
 
+app.post(
+  "/node-api/auth/forgot-password",
+  express.json(),
+  async (req, res): Promise<void> => {
+    const email = String(req.body?.email ?? "").trim().toLowerCase();
+
+    if (!email || !email.includes("@")) {
+      res.status(422).json({ message: "Informe um e-mail válido." });
+      return;
+    }
+
+    res.status(200).json({
+      message: "Se o e-mail existir, enviaremos o link de recuperação em instantes.",
+    });
+  }
+);
+
 // ── Proxy: /api-proxy/* → PHP API /api/* ─────────────────────────────────
 // CRITICAL: must be BEFORE express.json() so POST bodies are not consumed
 // before being forwarded. ECONNRESET occurs when the body stream is exhausted.

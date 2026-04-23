@@ -22,6 +22,7 @@ use Interhair\Auth\Infra\Repository\PostgresUserRepository;
 use Interhair\Auth\Infra\Service\JwtTokenService;
 use Interhair\Auth\Interface\Http\AuthController;
 use Interhair\Auth\Interface\Http\UserController;
+use Interhair\Auth\Infra\Service\PasswordResetService;
 use Interhair\Catalog\Application\AppService\CreateProductAppService;
 use Interhair\Catalog\Application\AppService\DeleteProductAppService;
 use Interhair\Catalog\Application\AppService\ListProductsAppService;
@@ -114,10 +115,20 @@ final class Kernel
         $auditLogController    = new AuditLogController($listAuditLogsService);
 
         // â”€â”€ Auth BC â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-        $rateLimiter    = new LoginRateLimiterService($pdo);
+        $rateLimiter = new LoginRateLimiterService($pdo);
+        $frontendUrlRaw = $_ENV['FRONTEND_URL'] ?? getenv('FRONTEND_URL');
+        $frontendUrl = is_string($frontendUrlRaw) ? trim($frontendUrlRaw) : '';
+        if ($frontendUrl === '') {
+            $appUrlRaw = $_ENV['APP_URL'] ?? getenv('APP_URL');
+            $frontendUrl = is_string($appUrlRaw) ? trim($appUrlRaw) : '';
+        }
+        if ($frontendUrl === '' && $corsOrigin !== '*') {
+            $frontendUrl = $corsOrigin;
+        }
         $authController = new AuthController(
             new AuthenticateUserAppService($userRepository, $tokenService, $auditLogger, $rateLimiter),
-            new \Interhair\Auth\Application\AppService\ChangePasswordAppService($userRepository, $auditLogger)
+            new \Interhair\Auth\Application\AppService\ChangePasswordAppService($userRepository, $auditLogger),
+            new PasswordResetService($pdo, $userRepository, $auditLogger, $frontendUrl)
         );
 
         $userController = new UserController(
@@ -238,6 +249,7 @@ final class Kernel
         // Auth
         $this->router->post('/api/auth/login',            [$authController, 'login']);
         $this->router->post('/api/auth/forgot-password',  [$authController, 'forgotPassword']);
+        $this->router->post('/api/auth/reset-password',   [$authController, 'resetPassword']);
         $this->router->get('/api/auth/me',               fn ($r) => $authMiddleware->handle($r, fn ($req) => $authController->me($req)));
         $this->router->post('/api/auth/change-password', fn ($r) => $authMiddleware->handle($r, fn ($req) => $authController->changePassword($req)));
 

@@ -81,10 +81,27 @@ final class Kernel
             $_ENV['DATABASE_URL'] ?? getenv('DATABASE_URL')
         );
 
-        $jwtSecret    = (string) ($_ENV['JWT_SECRET']      ?? getenv('JWT_SECRET')      ?: 'interhair-dev-secret-2024');
+        $jwtSecret    = (string) ($_ENV['JWT_SECRET'] ?? getenv('JWT_SECRET') ?: '');
         $corsOrigin   = (string) ($_ENV['CORS_ORIGIN'] ?? getenv('CORS_ORIGIN') ?: '*');
-        $appSecret    = (string) ($_ENV['SESSION_SECRET'] ?? getenv('SESSION_SECRET') ?: 'interhair-fallback-secret-change-in-prod');
+        $appSecret    = (string) ($_ENV['SESSION_SECRET'] ?? getenv('SESSION_SECRET') ?: '');
         $isProduction = ($_ENV['APP_ENV'] ?? getenv('APP_ENV') ?? 'development') === 'production';
+
+        if ($isProduction) {
+            if ($jwtSecret === '') {
+                throw new \RuntimeException('JWT_SECRET é obrigatório em produção.');
+            }
+            if ($appSecret === '') {
+                throw new \RuntimeException('SESSION_SECRET é obrigatório em produção.');
+            }
+        }
+
+        if ($jwtSecret === '') {
+            $jwtSecret = 'interhair-dev-secret-2024';
+        }
+
+        if ($appSecret === '') {
+            $appSecret = 'interhair-fallback-secret-change-in-prod';
+        }
 
         $tokenService      = new JwtTokenService($jwtSecret);
         $userRepository    = new PostgresUserRepository($pdo);

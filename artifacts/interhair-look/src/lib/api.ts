@@ -16,7 +16,7 @@ export function resolveImgUrl(url: string | null | undefined): string {
   return url;
 }
 
-function getToken(): string | null {
+export function getToken(): string | null {
   return localStorage.getItem('interhair_token');
 }
 

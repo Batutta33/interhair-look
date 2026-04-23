@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { api } from "@/lib/api";
 import AdminLayout from "@/components/admin-layout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { CheckCircle, XCircle, ShieldCheck, User, Lock, Eye, EyeOff } from "lucide-react";
+import { CheckCircle, XCircle, ShieldCheck, User, Lock, Eye, EyeOff, RefreshCw } from "lucide-react";
 
 function PasswordStrengthBar({ password }: { password: string }) {
   const checks = [
@@ -83,7 +83,7 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 export default function AdminProfilePage() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword]         = useState("");
@@ -91,9 +91,29 @@ export default function AdminProfilePage() {
   const [loading, setLoading]   = useState(false);
   const [success, setSuccess]   = useState<string | null>(null);
   const [error, setError]       = useState<string | null>(null);
+  const [profileSyncing, setProfileSyncing] = useState(false);
+  const [profileSynced, setProfileSynced]   = useState(false);
 
   const passwordsMatch    = confirmPassword.length > 0 && newPassword === confirmPassword;
   const passwordsMismatch = confirmPassword.length > 0 && newPassword !== confirmPassword;
+
+  useEffect(() => {
+    let cancelled = false;
+
+    setProfileSyncing(true);
+    refreshUser()
+      .then(fresh => {
+        if (!cancelled) setProfileSynced(Boolean(fresh));
+      })
+      .catch(() => {
+        if (!cancelled) setProfileSynced(false);
+      })
+      .finally(() => {
+        if (!cancelled) setProfileSyncing(false);
+      });
+
+    return () => { cancelled = true; };
+  }, [refreshUser]);
 
   async function handleChangePassword(e: React.FormEvent) {
     e.preventDefault();
@@ -123,9 +143,15 @@ export default function AdminProfilePage() {
   return (
     <AdminLayout>
       <div className="max-w-2xl mx-auto space-y-6 p-6">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900">Meu Perfil</h1>
-          <p className="text-sm text-gray-500 mt-1">Gerencie suas informações de conta e segurança.</p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-gray-900">Meu Perfil</h1>
+            <p className="text-sm text-gray-500 mt-1">Gerencie suas informações de conta e segurança.</p>
+          </div>
+          <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+            <RefreshCw className={`h-3 w-3 ${profileSyncing ? "animate-spin" : ""}`} />
+            {profileSyncing ? "Sincronizando" : profileSynced ? "Atualizado agora" : "Sessão local"}
+          </span>
         </div>
 
         {/* Account info */}

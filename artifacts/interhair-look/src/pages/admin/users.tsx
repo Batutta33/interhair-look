@@ -326,7 +326,7 @@ function PermissionPill({
 /* ─── Main page ─────────────────────────────────────────────────────────────── */
 
 export default function UsersPage() {
-  const { hasPermission, user: currentUser } = useAuth();
+  const { hasPermission, syncUser, user: currentUser } = useAuth();
   const canManage  = hasPermission('users:manage');
   const isSuperAdmin = currentUser?.role === 'super_admin';
   const isAdmin      = currentUser?.role === 'admin';
@@ -452,8 +452,11 @@ export default function UsersPage() {
       });
       /* If role changed, permissions were reset server-side — sync back */
       setUsers(prev => prev.map(u => u.id === updated.id ? updated : u));
+      if (updated.id === currentUser?.userId) {
+        syncUser(updated);
+      }
       setEditOpen(false);
-      addToast('Usuário atualizado!');
+      addToast(updated.id === currentUser?.userId ? 'Usuário atualizado! Meu Perfil sincronizado.' : 'Usuário atualizado!');
     } catch (err) {
       setEditError(err instanceof Error ? err.message : 'Erro ao salvar');
     } finally {

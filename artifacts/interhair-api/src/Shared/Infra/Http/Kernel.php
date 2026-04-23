@@ -239,8 +239,8 @@ final class Kernel
         });
 
         $corsMiddleware         = new CorsMiddleware($corsOrigin);
-        $authMiddleware         = new AuthMiddleware($tokenService);
-        $optionalAuthMiddleware = new OptionalAuthMiddleware($tokenService);
+        $authMiddleware         = new AuthMiddleware($tokenService, $userRepository);
+        $optionalAuthMiddleware = new OptionalAuthMiddleware($tokenService, $userRepository);
         $securityHeaders        = new SecurityHeadersMiddleware($isProduction);
 
         $this->router->addMiddleware($securityHeaders);

@@ -131,7 +131,16 @@ final class AuthController
             return JsonResponse::unauthorized(['message' => 'Não autenticado.']);
         }
 
-        return JsonResponse::ok($user);
+        return JsonResponse::ok([
+            'token'       => $request->bearerToken() ?? '',
+            'userId'      => $user['sub'] ?? '',
+            'sub'         => $user['sub'] ?? '',
+            'email'       => $user['email'] ?? '',
+            'fullName'    => $user['fullName'] ?? '',
+            'role'        => $user['role'] ?? '',
+            'roleLabel'   => $user['roleLabel'] ?? '',
+            'permissions' => $user['permissions'] ?? [],
+        ]);
     }
 
     public function changePassword(Request $request): JsonResponse

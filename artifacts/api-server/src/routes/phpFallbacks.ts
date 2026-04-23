@@ -162,7 +162,40 @@ function verifyJwt(token: string): AuthClaims {
   };
 }
 
-function requireSettingsManage(req: Request, res: Response, next: NextFunction): void {
+async function verifyWithPhpApi(token: string): Promise<AuthClaims> {
+  const phpApiUrl = process.env.PHP_API_URL;
+  if (!phpApiUrl) {
+    throw new Error("JWT_SECRET ou PHP_API_URL precisa estar configurado no Node API.");
+  }
+
+  const response = await fetch(`${phpApiUrl.replace(/\/$/, "")}/api/auth/me`, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(10_000),
+  });
+
+  const data = await response.json().catch(() => ({})) as AuthClaims & { message?: string };
+  if (!response.ok) {
+    throw new Error(data.message || "Token invalido ou expirado.");
+  }
+
+  return {
+    sub: data.sub,
+    email: data.email,
+    fullName: data.fullName,
+    role: data.role,
+    permissions: Array.isArray(data.permissions) ? data.permissions : [],
+  };
+}
+
+async function resolveAuthClaims(token: string): Promise<AuthClaims> {
+  if (process.env.JWT_SECRET) {
+    return verifyJwt(token);
+  }
+
+  return verifyWithPhpApi(token);
+}
+
+async function requireSettingsManage(req: Request, res: Response, next: NextFunction): Promise<void> {
   const auth = req.headers.authorization;
   const token = typeof auth === "string" && auth.startsWith("Bearer ") ? auth.slice(7) : "";
   if (!token) {
@@ -171,7 +204,7 @@ function requireSettingsManage(req: Request, res: Response, next: NextFunction):
   }
 
   try {
-    const claims = verifyJwt(token);
+    const claims = await resolveAuthClaims(token);
     const permissions = claims.permissions ?? [];
     if (!permissions.includes("settings:manage")) {
       jsonError(res, 403, "Sem permissao para editar configuracoes.");

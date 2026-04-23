@@ -91,7 +91,7 @@ do arquivo `.env.example`:
 | `PORT` | `3000` |
 | `DATABASE_URL` | URL do PostgreSQL (Neon ou Supabase) |
 | `SESSION_SECRET` | Valor aleatório (veja abaixo) |
-| `JWT_SECRET` | Mesmo valor configurado na API PHP |
+| `JWT_SECRET` | Mesmo valor configurado na API PHP (recomendado) |
 | `FRONTEND_URL` | URL pública do site, ex: `https://seudominio.com` |
 | `PHP_API_URL` | URL do subdomínio PHP, ex: `https://api.seudominio.com` |
 | `STRIPE_SECRET_KEY` | Sua chave Stripe (se usar pagamentos) |

@@ -4,7 +4,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { SettingsProvider, useSettings } from "@/lib/settings-context";
-import { lazy, Suspense, useEffect } from "react";
+import { settingsApi } from "@/lib/api";
+import { lazy, Suspense, useEffect, useState } from "react";
 
 const NotFound = lazy(() => import("@/pages/not-found"));
 const LoginPage = lazy(() => import("@/pages/login"));
@@ -66,12 +67,10 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
     );
   }
 
-  // Not logged in → go to admin login page
   if (!user) {
     return <Redirect to="/login" />;
   }
 
-  // Logged in but without admin access (e.g. viewer) → back to store
   if (!ADMIN_ROLES.includes(user.role)) {
     return <Redirect to="/videos" />;
   }
@@ -83,10 +82,9 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
 function MaintenanceGuard({ children }: { children: React.ReactNode }) {
   const { settings, isLoaded } = useSettings();
   const [location] = useLocation();
+  const [bypassGranted, setBypassGranted] = useState(false);
+  const [isBypassChecking, setIsBypassChecking] = useState(false);
 
-  const bypassToken = settings['site.maintenance_bypass_token'];
-
-  // site_status is the new unified key; fall back to legacy maintenance_mode
   const siteStatus = settings['site.site_status'] && settings['site.site_status'] !== 'online'
     ? settings['site.site_status']
     : settings['site.maintenance_mode'] === 'true'
@@ -94,16 +92,55 @@ function MaintenanceGuard({ children }: { children: React.ReactNode }) {
       : 'online';
 
   const isMaintenanceOn = siteStatus === 'maintenance';
-  const isDevModeOn     = siteStatus === 'development';
+  const isDevModeOn = siteStatus === 'development';
 
   useEffect(() => {
-    if (!bypassToken) return;
+    if (!isLoaded || !isMaintenanceOn) {
+      setBypassGranted(false);
+      setIsBypassChecking(false);
+      return;
+    }
+
     const params = new URLSearchParams(window.location.search);
     const urlToken = params.get('preview');
-    if (urlToken && urlToken === bypassToken) {
-      sessionStorage.setItem('ih_maintenance_bypass', urlToken);
+    const storedToken = sessionStorage.getItem('ih_maintenance_bypass_token');
+    const candidate = urlToken ?? storedToken;
+
+    if (!candidate) {
+      setBypassGranted(false);
+      setIsBypassChecking(false);
+      return;
     }
-  }, [bypassToken]);
+
+    let active = true;
+    setIsBypassChecking(true);
+
+    void settingsApi.verifyBypass(candidate)
+      .then((data) => {
+        if (!active) return;
+
+        const valid = data.valid === true;
+        setBypassGranted(valid);
+
+        if (valid) {
+          sessionStorage.setItem('ih_maintenance_bypass_token', candidate);
+        } else {
+          sessionStorage.removeItem('ih_maintenance_bypass_token');
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setBypassGranted(false);
+      })
+      .finally(() => {
+        if (!active) return;
+        setIsBypassChecking(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isLoaded, isMaintenanceOn, location]);
 
   if (!isLoaded) return null;
   if (!isMaintenanceOn && !isDevModeOn) return <>{children}</>;
@@ -112,8 +149,8 @@ function MaintenanceGuard({ children }: { children: React.ReactNode }) {
   if (isExempt) return <>{children}</>;
 
   if (isMaintenanceOn) {
-    const stored = sessionStorage.getItem('ih_maintenance_bypass');
-    if (bypassToken && stored === bypassToken) return <>{children}</>;
+    if (isBypassChecking) return null;
+    if (bypassGranted) return <>{children}</>;
     return <MaintenancePage />;
   }
 

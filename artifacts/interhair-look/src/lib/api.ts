@@ -456,10 +456,7 @@ export interface StripePublicConfig {
 
 export interface CheckoutItem {
   productId: string;
-  productName: string;
-  unitAmount: number;
   quantity: number;
-  imageUrl?: string;
 }
 
 export interface CreateCheckoutInput {
@@ -679,9 +676,18 @@ export const settingsApi = {
   get: async (): Promise<SiteSettings> => {
     const url = `${API_BASE}/settings`;
     const res = await fetch(url);
-    if (!res.ok) throw new Error('Erro ao carregar configurações');
+    if (!res.ok) throw new Error('Erro ao carregar configuracoes');
     return res.json() as Promise<SiteSettings>;
   },
+
+  getAdmin: (): Promise<SiteSettings> =>
+    request<SiteSettings>('/admin/settings'),
+
+  verifyBypass: (token: string): Promise<{ valid: boolean }> =>
+    request<{ valid: boolean }>('/settings/verify-bypass', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    }),
 
   update: (data: Partial<SiteSettings>): Promise<{ saved: Record<string, string>; count: number }> =>
     request('/settings', { method: 'PATCH', body: JSON.stringify(data) }),
@@ -786,3 +792,5 @@ export const heroApi = {
   deleteImage: (): Promise<void> =>
     request('/admin/upload/hero', { method: 'DELETE' }),
 };
+
+

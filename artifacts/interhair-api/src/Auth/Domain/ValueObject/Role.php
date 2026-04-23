@@ -43,6 +43,7 @@ final class Role
             Permission::SETTINGS_MANAGE,
             Permission::INTEGRATIONS_MANAGE,
             Permission::VIDEOS_EXCLUSIVE,
+            Permission::VIDEOS_MANAGE,
         ],
         self::ADMIN => [
             Permission::USERS_VIEW,
@@ -54,6 +55,7 @@ final class Role
             Permission::REPORTS_VIEW,
             Permission::SETTINGS_MANAGE,
             Permission::VIDEOS_EXCLUSIVE,
+            Permission::VIDEOS_MANAGE,
         ],
         self::MANAGER => [
             Permission::PRODUCTS_MANAGE,
@@ -63,6 +65,7 @@ final class Role
             Permission::CUSTOMERS_VIEW,
             Permission::REPORTS_VIEW,
             Permission::VIDEOS_EXCLUSIVE,
+            Permission::VIDEOS_MANAGE,
         ],
         self::OPERATOR => [
             Permission::PRODUCTS_VIEW,

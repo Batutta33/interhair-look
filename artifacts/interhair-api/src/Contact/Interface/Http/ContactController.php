@@ -183,12 +183,7 @@ HTML;
             return JsonResponse::unprocessable(['errors' => $errors]);
         }
 
-        $ip = trim(explode(',', (string) (
-            $_SERVER['HTTP_X_FORWARDED_FOR']
-            ?? $_SERVER['HTTP_X_REAL_IP']
-            ?? $_SERVER['REMOTE_ADDR']
-            ?? ''
-        ))[0]);
+        $ip = $request->clientIp();
 
         // Rate limiting: max 3 from same IP in 10 minutes
         $rateSql  = "SELECT COUNT(*) FROM contact_messages WHERE ip_address = :ip AND created_at > NOW() - INTERVAL '10 minutes'";

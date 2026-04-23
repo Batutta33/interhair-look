@@ -86,21 +86,17 @@ final class Kernel
         $appSecret    = (string) ($_ENV['SESSION_SECRET'] ?? getenv('SESSION_SECRET') ?: '');
         $isProduction = ($_ENV['APP_ENV'] ?? getenv('APP_ENV') ?? 'development') === 'production';
 
-        if ($isProduction) {
-            if ($jwtSecret === '') {
-                throw new \RuntimeException('JWT_SECRET é obrigatório em produção.');
-            }
-            if ($appSecret === '') {
-                throw new \RuntimeException('SESSION_SECRET é obrigatório em produção.');
-            }
-        }
-
         if ($jwtSecret === '') {
-            $jwtSecret = 'interhair-dev-secret-2024';
+            throw new \RuntimeException('JWT_SECRET Ã© obrigatÃ³rio.');
         }
-
         if ($appSecret === '') {
-            $appSecret = 'interhair-fallback-secret-change-in-prod';
+            throw new \RuntimeException('SESSION_SECRET Ã© obrigatÃ³rio.');
+        }
+        if ($isProduction && ($corsOrigin === '' || $corsOrigin === '*')) {
+            throw new \RuntimeException('CORS_ORIGIN deve ser definido explicitamente em produÃ§Ã£o.');
+        }
+        if ($corsOrigin === '') {
+            $corsOrigin = '*';
         }
 
         $tokenService      = new JwtTokenService($jwtSecret);
@@ -110,14 +106,14 @@ final class Kernel
         $videoRepository    = new PostgresVideoRepository($pdo);
         $categoryRepository = new PostgresCategoryRepository($pdo);
 
-        // ── Audit BC ────────────────────────────────────────────────────────────
+        // â”€â”€ Audit BC â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         $auditLogRepository    = new PostgresAuditLogRepository($pdo);
         $createAuditLogService = new CreateAuditLogAppService($auditLogRepository);
         $auditLogger           = new PostgresAuditLogger($createAuditLogService);
         $listAuditLogsService  = new ListAuditLogsAppService($auditLogRepository);
         $auditLogController    = new AuditLogController($listAuditLogsService);
 
-        // ── Auth BC ─────────────────────────────────────────────────────────────
+        // â”€â”€ Auth BC â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         $rateLimiter    = new LoginRateLimiterService($pdo);
         $authController = new AuthController(
             new AuthenticateUserAppService($userRepository, $tokenService, $auditLogger, $rateLimiter),
@@ -134,7 +130,7 @@ final class Kernel
             $userRepository
         );
 
-        // ── Catalog BC ───────────────────────────────────────────────────────────
+        // â”€â”€ Catalog BC â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         $productController = new ProductController(
             new CreateProductAppService($productRepository, $auditLogger),
             new ListProductsAppService($productRepository),
@@ -143,21 +139,21 @@ final class Kernel
             $productRepository
         );
 
-        // ── Admin BC ─────────────────────────────────────────────────────────────
+        // â”€â”€ Admin BC â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         $dashboardController = new DashboardController(
             new DashboardQueryService($orderRepository, $productRepository, $userRepository)
         );
 
         $uploadController = new UploadController($pdo);
 
-        // ── Sales BC ─────────────────────────────────────────────────────────────
+        // â”€â”€ Sales BC â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         $orderController = new OrderController(
             new ListOrdersAppService($orderRepository),
             new UpdateOrderStatusAppService($orderRepository, $auditLogger),
             $orderRepository
         );
 
-        // ── Category BC ──────────────────────────────────────────────────────────
+        // â”€â”€ Category BC â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         $categoryController = new CategoryController(
             new CreateCategoryAppService($categoryRepository, $auditLogger),
             new UpdateCategoryAppService($categoryRepository, $auditLogger),
@@ -166,10 +162,10 @@ final class Kernel
             $categoryRepository
         );
 
-        // ── Content BC (Home Banners) ──────────────────────────────────────────
+        // â”€â”€ Content BC (Home Banners) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         $homeBannerController = new HomeBannerController($pdo);
 
-        // ── Content BC (Videos) ──────────────────────────────────────────────────
+        // â”€â”€ Content BC (Videos) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         $videoController = new VideoController(
             new CreateVideoAppService($videoRepository, $auditLogger),
             new UpdateVideoAppService($videoRepository, $auditLogger),
@@ -178,28 +174,28 @@ final class Kernel
             $videoRepository
         );
 
-        // ── Stripe BC ────────────────────────────────────────────────────────────
+        // â”€â”€ Stripe BC â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         $keyEncryptor            = new KeyEncryptor($appSecret);
         $stripeSettingsRepo      = new PostgresStripeSettingsRepository($pdo, $keyEncryptor);
         $stripeGateway           = new StripeGateway();
         $stripeController        = new StripeController(
             getSettings:     new GetStripeSettingsAppService($stripeSettingsRepo),
             saveSettings:    new SaveStripeSettingsAppService($stripeSettingsRepo, $auditLogger),
-            createCheckout:  new CreateCheckoutSessionAppService($stripeSettingsRepo, $orderRepository, $stripeGateway),
+            createCheckout:  new CreateCheckoutSessionAppService($stripeSettingsRepo, $orderRepository, $productRepository, $stripeGateway),
             handleWebhook:   new HandleWebhookAppService($stripeSettingsRepo, $orderRepository, $stripeGateway)
         );
 
-        // ── Contact BC ───────────────────────────────────────────────────────────
+        // â”€â”€ Contact BC â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         $contactController = new ContactController($pdo);
 
-        // ── Site Settings BC ─────────────────────────────────────────────────────
+        // â”€â”€ Site Settings BC â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         $settingsController = new SettingsController($pdo);
 
-        // ── Error Logger + Admin Errors BC ───────────────────────────────────────
+        // â”€â”€ Error Logger + Admin Errors BC â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         $errorLogger     = new ErrorLoggerService($pdo);
         $errorController = new ErrorController($pdo, $errorLogger);
 
-        // Global unhandled exception → log + clean 500 response
+        // Global unhandled exception â†’ log + clean 500 response
         set_exception_handler(function (\Throwable $e) use ($errorLogger): void {
             try { $errorLogger->logException($e, 'php_unhandled'); } catch (\Throwable) {}
             if (!headers_sent()) {
@@ -244,7 +240,7 @@ final class Kernel
         $this->router->get('/api/auth/me',               fn ($r) => $authMiddleware->handle($r, fn ($req) => $authController->me($req)));
         $this->router->post('/api/auth/change-password', fn ($r) => $authMiddleware->handle($r, fn ($req) => $authController->changePassword($req)));
 
-        // Users — static routes must come BEFORE variable-segment routes to avoid shadowing
+        // Users â€” static routes must come BEFORE variable-segment routes to avoid shadowing
         $this->router->get('/api/users',                                 fn ($r) => $authMiddleware->handle($r, fn ($req) => $userController->index($req)));
         $this->router->get('/api/users/grantable-permissions',           fn ($r) => $authMiddleware->handle($r, fn ($req) => $userController->grantablePermissions($req)));
         $this->router->get('/api/users/{id}',                            fn ($r, $id) => $authMiddleware->handle($r, fn ($req) => $userController->show($req, $id)));
@@ -292,15 +288,15 @@ final class Kernel
         $this->router->patch('/api/admin/videos/{id}',   fn ($r, $id) => $authMiddleware->handle($r, fn ($req) => $videoController->update($req, $id)));
         $this->router->delete('/api/admin/videos/{id}',  fn ($r, $id) => $authMiddleware->handle($r, fn ($req) => $videoController->destroy($req, $id)));
 
-        // Stripe BC — Admin (protegido)
+        // Stripe BC â€” Admin (protegido)
         $this->router->get('/api/admin/stripe/settings', fn ($r) => $authMiddleware->handle($r, fn ($req) => $stripeController->adminGetSettings($req)));
         $this->router->put('/api/admin/stripe/settings', fn ($r) => $authMiddleware->handle($r, fn ($req) => $stripeController->adminSaveSettings($req)));
 
-        // Stripe BC — Public
+        // Stripe BC â€” Public
         $this->router->get('/api/stripe/config',         fn ($r) => $stripeController->publicConfig($r));
         $this->router->post('/api/checkout/session',     fn ($r) => $stripeController->createSession($r));
 
-        // Stripe Webhook — raw body, sem auth middleware (verificação por assinatura HMAC)
+        // Stripe Webhook â€” raw body, sem auth middleware (verificaÃ§Ã£o por assinatura HMAC)
         $this->router->post('/api/stripe/webhook',       fn ($r) => $stripeController->webhook($r));
 
         // Contact Messages
@@ -329,8 +325,10 @@ final class Kernel
         $this->router->delete('/api/admin/upload/banner/{id}',     fn ($r, $id) => $authMiddleware->handle($r, fn ($req) => $uploadController->deleteBannerImage($req, $id)));
 
         // Site Settings
-        $this->router->get('/api/settings',   fn ($r) => $settingsController->index());
-        $this->router->patch('/api/settings', fn ($r) => $authMiddleware->handle($r, fn ($req) => $settingsController->update($req)));
+        $this->router->get('/api/settings',                 fn ($r) => $settingsController->index());
+        $this->router->post('/api/settings/verify-bypass', fn ($r) => $settingsController->verifyBypass($r));
+        $this->router->get('/api/admin/settings',          fn ($r) => $authMiddleware->handle($r, fn ($req) => $settingsController->adminIndex($req)));
+        $this->router->patch('/api/settings',              fn ($r) => $authMiddleware->handle($r, fn ($req) => $settingsController->update($req)));
 
         // System Error Logs
         $this->router->get('/api/errors/count',    fn ($r) => $authMiddleware->handle($r, fn ($req) => $errorController->count($req)));
@@ -361,3 +359,6 @@ final class Kernel
         }
     }
 }
+
+
+

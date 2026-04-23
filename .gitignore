@@ -75,3 +75,6 @@ artifacts/api-server/public/
 # ── Logs ─────────────────────────────────────────────────────────────────
 *.log
 logs/
+
+server-secrets.json
+artifacts/api-server/server-secrets.json

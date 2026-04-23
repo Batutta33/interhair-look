@@ -29,7 +29,6 @@ function getPublicApiTtlMs(pathname: string): number | null {
   if (pathname === "/settings") return 60_000;
   if (pathname === "/home/banners") return 60_000;
   if (pathname.startsWith("/categories")) return 60_000;
-  if (pathname.startsWith("/videos")) return 60_000;
   if (pathname.startsWith("/products")) return 60_000;
   return null;
 }
@@ -94,6 +93,11 @@ app.use("/api-proxy", (req, _res, next) => {
 // This keeps storefront endpoints responsive even before the PHP app is redeployed.
 app.use("/api-proxy", async (req, res, next) => {
   if (req.method !== "GET") {
+    next();
+    return;
+  }
+
+  if (typeof req.headers.authorization === "string" && req.headers.authorization.trim() !== "") {
     next();
     return;
   }

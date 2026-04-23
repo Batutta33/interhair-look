@@ -226,7 +226,7 @@ function MessageDetail({
     setLoadingReplies(true);
     Promise.all([
       contactApi.getReplies(msg.id),
-      settingsApi.get(),
+      settingsApi.getAdmin(),
     ]).then(([rs, s]) => {
       setReplies(rs);
       setSmtpConfigured(!!(s['smtp.host'] && s['smtp.username'] && s['smtp.from_email']));

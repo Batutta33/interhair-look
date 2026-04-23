@@ -19,6 +19,7 @@ final class Permission
     public const SETTINGS_MANAGE     = 'settings:manage';
     public const INTEGRATIONS_MANAGE = 'integrations:manage';
     public const VIDEOS_EXCLUSIVE    = 'videos:exclusive';
+    public const VIDEOS_MANAGE       = 'videos:manage';
 
     private const ALL = [
         self::USERS_MANAGE,
@@ -32,6 +33,7 @@ final class Permission
         self::SETTINGS_MANAGE,
         self::INTEGRATIONS_MANAGE,
         self::VIDEOS_EXCLUSIVE,
+        self::VIDEOS_MANAGE,
     ];
 
     private function __construct(

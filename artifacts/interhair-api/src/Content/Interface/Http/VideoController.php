@@ -30,7 +30,7 @@ final class VideoController
     ) {}
 
     /**
-     * Public listing — all active videos.
+     * Public listing - all active videos.
      * Exclusive ones are returned with locked=true and embedUrl=null
      * unless the caller is authenticated with videos:exclusive permission.
      */
@@ -82,7 +82,10 @@ final class VideoController
     public function index(Request $request): JsonResponse
     {
         if (!$request->isAuthenticated()) {
-            return JsonResponse::unauthorized(['message' => 'Não autenticado.']);
+            return JsonResponse::unauthorized(['message' => 'Nao autenticado.']);
+        }
+        if (!$this->canManageVideos($request)) {
+            return JsonResponse::forbidden(['message' => 'Sem permissao para gerenciar videos.']);
         }
 
         $videos = $this->listAppService->execute(onlyActive: false);
@@ -93,7 +96,10 @@ final class VideoController
     public function store(Request $request): JsonResponse
     {
         if (!$request->isAuthenticated()) {
-            return JsonResponse::unauthorized(['message' => 'Não autenticado.']);
+            return JsonResponse::unauthorized(['message' => 'Nao autenticado.']);
+        }
+        if (!$this->canManageVideos($request)) {
+            return JsonResponse::forbidden(['message' => 'Sem permissao para gerenciar videos.']);
         }
 
         $body = $request->json();
@@ -120,7 +126,10 @@ final class VideoController
     public function update(Request $request, string $id): JsonResponse
     {
         if (!$request->isAuthenticated()) {
-            return JsonResponse::unauthorized(['message' => 'Não autenticado.']);
+            return JsonResponse::unauthorized(['message' => 'Nao autenticado.']);
+        }
+        if (!$this->canManageVideos($request)) {
+            return JsonResponse::forbidden(['message' => 'Sem permissao para gerenciar videos.']);
         }
 
         $body = $request->json();
@@ -150,12 +159,10 @@ final class VideoController
     public function destroy(Request $request, string $id): JsonResponse
     {
         if (!$request->isAuthenticated()) {
-            return JsonResponse::unauthorized(['message' => 'Não autenticado.']);
+            return JsonResponse::unauthorized(['message' => 'Nao autenticado.']);
         }
-
-        $permissions = $request->authUser()['permissions'] ?? [];
-        if (!in_array('settings:manage', $permissions, true)) {
-            return JsonResponse::forbidden(['message' => 'Sem permissão.']);
+        if (!$this->canManageVideos($request)) {
+            return JsonResponse::forbidden(['message' => 'Sem permissao para gerenciar videos.']);
         }
 
         try {
@@ -166,5 +173,13 @@ final class VideoController
         } catch (\InvalidArgumentException $e) {
             return JsonResponse::badRequest(['message' => $e->getMessage()]);
         }
+    }
+
+    private function canManageVideos(Request $request): bool
+    {
+        $permissions = $request->authUser()['permissions'] ?? [];
+
+        return in_array(Permission::VIDEOS_MANAGE, $permissions, true)
+            || in_array(Permission::SETTINGS_MANAGE, $permissions, true);
     }
 }

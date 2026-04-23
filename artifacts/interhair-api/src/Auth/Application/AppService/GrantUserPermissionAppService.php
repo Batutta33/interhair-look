@@ -22,6 +22,7 @@ final class GrantUserPermissionAppService
      */
     private const GRANTABLE = [
         Permission::VIDEOS_EXCLUSIVE,
+        Permission::VIDEOS_MANAGE,
     ];
 
     public function __construct(

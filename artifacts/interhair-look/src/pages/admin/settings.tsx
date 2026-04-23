@@ -4,8 +4,6 @@ import { settingsApi, SiteSettings, contactApi } from '@/lib/api';
 import { useSettings } from '@/lib/settings-context';
 import { useToast } from '@/hooks/use-toast';
 
-const API_BASE = import.meta.env.BASE_URL.replace(/\/$/, '') + '/api';
-
 type TabId = 'empresa' | 'whatsapp' | 'redes' | 'seo' | 'mapa' | 'smtp' | 'media' | 'manutencao';
 
 interface Tab { id: TabId; label: string; icon: string }
@@ -264,14 +262,41 @@ export default function AdminSettingsPage() {
   const { settings: ctxSettings, refresh } = useSettings();
   const [tab, setTab] = useState<TabId>('empresa');
   const [form, setForm] = useState<Partial<SiteSettings>>({});
+  const [loadingAdmin, setLoadingAdmin] = useState(true);
   const [saving, setSaving] = useState(false);
   const [mapPreview, setMapPreview] = useState<string | null>(null);
   const [smtpTesting, setSmtpTesting] = useState(false);
   const [smtpTestResult, setSmtpTestResult] = useState<{ ok: boolean; message: string } | null>(null);
   const { toast } = useToast();
 
-  // Populate form from context on first load
-  useEffect(() => { setForm({ ...ctxSettings }); }, [ctxSettings]);
+  useEffect(() => {
+    let active = true;
+    setLoadingAdmin(true);
+
+    void settingsApi.getAdmin()
+      .then((data) => {
+        if (!active) return;
+        setForm({ ...ctxSettings, ...data });
+      })
+      .catch(() => {
+        if (!active) return;
+        setForm({ ...ctxSettings });
+        toast({
+          title: 'Falha ao carregar configuracoes privadas',
+          description: 'Alguns campos podem nao refletir os valores salvos.',
+          variant: 'destructive',
+        });
+      })
+      .finally(() => {
+        if (!active) return;
+        setLoadingAdmin(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [ctxSettings, toast]);
+
   useEffect(() => { setMapPreview(form['map.embed_url'] || null); }, [tab]);
 
   const set = (key: string, val: string) => setForm(f => ({ ...f, [key]: val }));
@@ -281,6 +306,8 @@ export default function AdminSettingsPage() {
     setSmtpTestResult(null);
     try {
       await settingsApi.update(form as Partial<SiteSettings>);
+      const adminData = await settingsApi.getAdmin();
+      setForm({ ...ctxSettings, ...adminData });
       await refresh();
       const data = await contactApi.testSmtp();
       if (data.sent) {
@@ -300,6 +327,8 @@ export default function AdminSettingsPage() {
     setSaving(true);
     try {
       await settingsApi.update(form as Partial<SiteSettings>);
+      const adminData = await settingsApi.getAdmin();
+      setForm({ ...ctxSettings, ...adminData });
       await refresh();
       toast({ title: 'Configurações salvas!', description: 'As alterações já estão ativas no site.' });
     } catch {
@@ -308,6 +337,16 @@ export default function AdminSettingsPage() {
       setSaving(false);
     }
   };
+
+  if (loadingAdmin) {
+    return (
+      <AdminLayout>
+        <div className="max-w-3xl mx-auto py-20 flex items-center justify-center">
+          <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+        </div>
+      </AdminLayout>
+    );
+  }
 
   return (
     <AdminLayout>
@@ -364,9 +403,9 @@ export default function AdminSettingsPage() {
           {/* ── Logo & Favicon ───────────────────────────────────────────── */}
           {tab === 'media' && (
             <MediaTab form={form} onRefresh={async () => {
-              const s = await settingsApi.get();
-              setForm(f => ({ ...f, 'site.logo_url': s['site.logo_url'] ?? '', 'site.favicon_url': s['site.favicon_url'] ?? '' }));
-              refresh();
+              const adminData = await settingsApi.getAdmin();
+              setForm({ ...ctxSettings, ...adminData });
+              await refresh();
             }} />
           )}
 
@@ -889,3 +928,4 @@ function SectionTitle({ icon, title }: { icon: string; title: string }) {
     </div>
   );
 }
+

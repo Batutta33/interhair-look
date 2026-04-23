@@ -14,7 +14,8 @@ final class Request
         private readonly string $path,
         private readonly array  $queryParams,
         private readonly array  $headers,
-        private readonly string $rawBody
+        private readonly string $rawBody,
+        private readonly bool   $trustProxy,
     ) {}
 
     public static function fromGlobals(): self
@@ -31,12 +32,16 @@ final class Request
             $headers['content-type'] = $_SERVER['CONTENT_TYPE'];
         }
 
+        $trustProxyRaw = $_ENV['TRUST_PROXY'] ?? getenv('TRUST_PROXY') ?? 'false';
+        $trustProxy = filter_var((string) $trustProxyRaw, FILTER_VALIDATE_BOOLEAN);
+
         return new self(
             method:      strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET'),
             path:        parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?? '/',
             queryParams: $_GET,
             headers:     $headers,
-            rawBody:     file_get_contents('php://input') ?: ''
+            rawBody:     file_get_contents('php://input') ?: '',
+            trustProxy:  $trustProxy,
         );
     }
 
@@ -93,26 +98,39 @@ final class Request
     }
 
     /**
-     * Returns the real client IP, respecting common reverse-proxy headers
-     * (X-Forwarded-For, X-Real-IP) while guarding against simple spoofing:
-     * only the FIRST address in X-Forwarded-For is used (the original client).
+     * Returns the client IP.
+     *
+     * Forwarded headers are only trusted when:
+     * - TRUST_PROXY=true, or
+     * - the direct peer is loopback (common local reverse proxy setup).
      */
     public function clientIp(): string
     {
-        // X-Forwarded-For may contain a chain: "client, proxy1, proxy2"
-        $xff = $this->header('x-forwarded-for');
-        if ($xff) {
-            $first = trim(explode(',', $xff)[0]);
-            if (filter_var($first, FILTER_VALIDATE_IP)) {
-                return $first;
+        if ($this->shouldTrustForwardedHeaders()) {
+            $xff = $this->header('x-forwarded-for');
+            if ($xff) {
+                $first = trim(explode(',', $xff)[0]);
+                if (filter_var($first, FILTER_VALIDATE_IP)) {
+                    return $first;
+                }
+            }
+
+            $xri = $this->header('x-real-ip');
+            if ($xri && filter_var($xri, FILTER_VALIDATE_IP)) {
+                return $xri;
             }
         }
 
-        $xri = $this->header('x-real-ip');
-        if ($xri && filter_var($xri, FILTER_VALIDATE_IP)) {
-            return $xri;
+        return $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+    }
+
+    private function shouldTrustForwardedHeaders(): bool
+    {
+        if ($this->trustProxy) {
+            return true;
         }
 
-        return $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+        $remote = $_SERVER['REMOTE_ADDR'] ?? '';
+        return in_array($remote, ['127.0.0.1', '::1'], true);
     }
 }

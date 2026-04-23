@@ -12,20 +12,20 @@ use PDO;
 final class ErrorController
 {
     private const PER_PAGE = 30;
+    private const REPORT_WINDOW_SECONDS = 300;
+    private const REPORT_MAX_PER_WINDOW = 30;
 
     public function __construct(
-        private readonly PDO              $pdo,
+        private readonly PDO $pdo,
         private readonly ErrorLoggerService $logger,
     ) {}
 
-    /* ─── GET /api/errors ────────────────────────────────────────────────── */
     public function index(Request $request): JsonResponse
     {
         if (!$this->isAllowed($request)) {
-            return JsonResponse::forbidden(['message' => 'Sem permissão.']);
+            return JsonResponse::forbidden(['message' => 'Sem permissao.']);
         }
 
-        $body   = $request->json();
         $params = $_GET;
 
         $level  = $params['level']  ?? '';
@@ -36,92 +36,98 @@ final class ErrorController
         $where  = ['1=1'];
         $bind   = [];
 
-        if ($level)  { $where[] = 'level = :level';             $bind['level']  = $level; }
-        if ($source) { $where[] = 'source ILIKE :source';       $bind['source'] = "%$source%"; }
+        if ($level) {
+            $where[] = 'level = :level';
+            $bind['level'] = $level;
+        }
+        if ($source) {
+            $where[] = 'source ILIKE :source';
+            $bind['source'] = "%$source%";
+        }
         if ($search) {
             $where[] = '(message ILIKE :search OR source ILIKE :search2)';
-            $bind['search']  = "%$search%";
+            $bind['search'] = "%$search%";
             $bind['search2'] = "%$search%";
         }
 
         $whereSQL = implode(' AND ', $where);
-        $offset   = ($page - 1) * self::PER_PAGE;
+        $offset = ($page - 1) * self::PER_PAGE;
 
-        // Total count
         $countStmt = $this->pdo->prepare("SELECT COUNT(*) FROM system_errors WHERE $whereSQL");
         $countStmt->execute($bind);
         $total = (int) $countStmt->fetchColumn();
 
-        // Stats by level
-        $statsRows = $this->pdo->query(
-            "SELECT level, COUNT(*) as cnt FROM system_errors GROUP BY level"
-        )->fetchAll(PDO::FETCH_ASSOC);
+        $statsRows = $this->pdo
+            ->query('SELECT level, COUNT(*) as cnt FROM system_errors GROUP BY level')
+            ->fetchAll(PDO::FETCH_ASSOC);
         $stats = ['critical' => 0, 'error' => 0, 'warning' => 0, 'info' => 0, 'total' => $total];
-        foreach ($statsRows as $r) {
-            $stats[$r['level']] = (int) $r['cnt'];
+        foreach ($statsRows as $row) {
+            $stats[$row['level']] = (int) $row['cnt'];
         }
 
-        // Count new (last 24h)
         $newCount = (int) $this->pdo
             ->query("SELECT COUNT(*) FROM system_errors WHERE created_at > NOW() - INTERVAL '24 hours'")
             ->fetchColumn();
         $stats['new_24h'] = $newCount;
 
-        // Rows
         $dataStmt = $this->pdo->prepare(
             "SELECT id, level, source, message, request_uri, request_method, ip, created_at
                FROM system_errors WHERE $whereSQL
               ORDER BY created_at DESC
               LIMIT :limit OFFSET :offset"
         );
-        $dataStmt->bindValue(':limit',  self::PER_PAGE, PDO::PARAM_INT);
-        $dataStmt->bindValue(':offset', $offset,        PDO::PARAM_INT);
-        foreach ($bind as $k => $v) $dataStmt->bindValue(":$k", $v);
+        $dataStmt->bindValue(':limit', self::PER_PAGE, PDO::PARAM_INT);
+        $dataStmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+        foreach ($bind as $k => $v) {
+            $dataStmt->bindValue(":$k", $v);
+        }
         $dataStmt->execute();
 
         $rows = $dataStmt->fetchAll(PDO::FETCH_ASSOC);
-        foreach ($rows as &$r) $r['id'] = (int) $r['id'];
+        foreach ($rows as &$row) {
+            $row['id'] = (int) $row['id'];
+        }
 
         return JsonResponse::ok([
-            'data'  => $rows,
+            'data' => $rows,
             'stats' => $stats,
-            'meta'  => [
-                'page'      => $page,
-                'per_page'  => self::PER_PAGE,
-                'total'     => $total,
+            'meta' => [
+                'page' => $page,
+                'per_page' => self::PER_PAGE,
+                'total' => $total,
                 'last_page' => max(1, (int) ceil($total / self::PER_PAGE)),
             ],
         ]);
     }
 
-    /* ─── GET /api/errors/{id} ───────────────────────────────────────────── */
     public function show(Request $request, string $id): JsonResponse
     {
         if (!$this->isAllowed($request)) {
-            return JsonResponse::forbidden(['message' => 'Sem permissão.']);
+            return JsonResponse::forbidden(['message' => 'Sem permissao.']);
         }
 
         $stmt = $this->pdo->prepare('SELECT * FROM system_errors WHERE id = :id');
         $stmt->execute(['id' => (int) $id]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        if (!$row) return JsonResponse::notFound(['message' => 'Erro não encontrado.']);
+        if (!$row) {
+            return JsonResponse::notFound(['message' => 'Erro nao encontrado.']);
+        }
 
-        $row['id']      = (int) $row['id'];
+        $row['id'] = (int) $row['id'];
         $row['context'] = json_decode($row['context'] ?? '{}', true) ?? [];
 
         return JsonResponse::ok($row);
     }
 
-    /* ─── DELETE /api/errors ─────────────────────────────────────────────── */
     public function destroy(Request $request): JsonResponse
     {
         if (!$this->isAllowed($request)) {
-            return JsonResponse::forbidden(['message' => 'Sem permissão.']);
+            return JsonResponse::forbidden(['message' => 'Sem permissao.']);
         }
 
         $body  = $request->json();
-        $ids   = $body['ids']  ?? [];
+        $ids   = $body['ids'] ?? [];
         $level = $body['level'] ?? '';
 
         if (!empty($ids) && is_array($ids)) {
@@ -140,11 +146,10 @@ final class ErrorController
         return JsonResponse::ok(['deleted' => $deleted]);
     }
 
-    /* ─── DELETE /api/errors/{id} ────────────────────────────────────────── */
     public function destroyOne(Request $request, string $id): JsonResponse
     {
         if (!$this->isAllowed($request)) {
-            return JsonResponse::forbidden(['message' => 'Sem permissão.']);
+            return JsonResponse::forbidden(['message' => 'Sem permissao.']);
         }
 
         $stmt = $this->pdo->prepare('DELETE FROM system_errors WHERE id = :id');
@@ -153,36 +158,45 @@ final class ErrorController
         return JsonResponse::ok(['deleted' => $stmt->rowCount()]);
     }
 
-    /* ─── POST /api/errors/report (public — frontend JS errors) ─────────── */
     public function report(Request $request): JsonResponse
     {
         $body = $request->json();
 
-        $message   = trim((string) ($body['message']   ?? ''));
-        $source    = trim((string) ($body['source']    ?? 'frontend'));
-        $stack     = trim((string) ($body['stack']     ?? ''));
-        $context   = is_array($body['context'] ?? null) ? $body['context'] : [];
-        $level     = in_array($body['level'] ?? '', ['error','warning','info','critical'], true)
-                     ? $body['level'] : 'error';
+        $message  = mb_substr(trim((string) ($body['message'] ?? '')), 0, 2000);
+        $source   = mb_substr(trim((string) ($body['source'] ?? 'frontend')), 0, 120);
+        $stack    = mb_substr(trim((string) ($body['stack'] ?? '')), 0, 10000);
+        $context  = is_array($body['context'] ?? null) ? $body['context'] : [];
+        $level    = in_array($body['level'] ?? '', ['error', 'warning', 'info', 'critical'], true)
+            ? $body['level']
+            : 'error';
+        $clientIp = $request->clientIp();
 
-        if (!$message) return JsonResponse::unprocessable(['message' => 'Mensagem obrigatória.']);
+        if ($message === '') {
+            return JsonResponse::unprocessable(['message' => 'Mensagem obrigatoria.']);
+        }
+
+        if ($this->isReportRateLimited($clientIp)) {
+            header('Retry-After: 300');
+            return JsonResponse::tooManyRequests([
+                'message' => 'Muitos relatos de erro deste IP. Tente novamente em alguns minutos.',
+            ]);
+        }
 
         $this->logger->log(
-            level:         $level,
-            source:        $source ?: 'frontend',
-            message:       $message,
-            context:       $context,
-            stackTrace:    $stack,
-            requestUri:    $_SERVER['REQUEST_URI']    ?? '',
+            level: $level,
+            source: $source !== '' ? $source : 'frontend',
+            message: $message,
+            context: $context,
+            stackTrace: $stack,
+            requestUri: $_SERVER['REQUEST_URI'] ?? '',
             requestMethod: 'REPORT',
-            ip:            $_SERVER['REMOTE_ADDR']    ?? '',
-            userAgent:     $_SERVER['HTTP_USER_AGENT'] ?? '',
+            ip: $clientIp,
+            userAgent: $_SERVER['HTTP_USER_AGENT'] ?? '',
         );
 
         return JsonResponse::created(['logged' => true]);
     }
 
-    /* ─── GET /api/errors/count (for sidebar badge) ─────────────────────── */
     public function count(Request $request): JsonResponse
     {
         if (!$this->isAllowed($request)) {
@@ -196,15 +210,33 @@ final class ErrorController
         return JsonResponse::ok(['count' => $count]);
     }
 
-    // ─── helpers ─────────────────────────────────────────────────────────────
-
     private function isAllowed(Request $request): bool
     {
         $user = $request->authUser();
-        if (!$user) return false;
+        if (!$user) {
+            return false;
+        }
+
         $perms = $user['permissions'] ?? [];
+
         return in_array('settings:manage', $perms, true)
             || in_array('reports:view', $perms, true)
             || ($user['role'] ?? '') === 'super_admin';
+    }
+
+    private function isReportRateLimited(string $ip): bool
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT COUNT(*) FROM system_errors
+             WHERE source = :source
+               AND ip = :ip
+               AND created_at > NOW() - INTERVAL \'" . self::REPORT_WINDOW_SECONDS . " seconds\''
+        );
+        $stmt->execute([
+            'source' => 'frontend',
+            'ip' => $ip,
+        ]);
+
+        return (int) $stmt->fetchColumn() >= self::REPORT_MAX_PER_WINDOW;
     }
 }
